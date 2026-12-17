@@ -109,6 +109,14 @@ sealed class LocalBridge {
                 context.Response.StatusCode = StatusCodes.Status400BadRequest;
                 return;
             }
+            // Prevent unrelated websites from opening a browser socket to the local audio relay.
+            // The bundled Streamlabs source is served from this exact loopback origin.
+            var origin = context.Request.Headers.Origin.ToString();
+            if (!string.IsNullOrEmpty(origin) &&
+                !string.Equals(origin, $"http://127.0.0.1:{HttpPort}", StringComparison.OrdinalIgnoreCase)) {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return;
+            }
             using var socket = await context.WebSockets.AcceptWebSocketAsync();
             var client = new AudioClient(socket);
             lock (clientsLock) clients.Add(client);
