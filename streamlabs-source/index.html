@@ -22,6 +22,8 @@
   <script>
     (() => {
       const status = document.getElementById("status");
+      const debug = new URLSearchParams(location.search).get("debug") === "1";
+      if (!debug) status.style.display = "none";
       const setStatus = (state, message) => {
         status.dataset.state = state;
         status.textContent = message;
