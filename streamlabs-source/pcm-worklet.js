@@ -18,7 +18,8 @@ class StreamlabsJukeboxPCM extends AudioWorkletProcessor {
       // If the browser stalls for a while, discard old audio rather than building latency forever.
       while (this.queuedFrames > this.maxQueuedFrames && this.blocks.length > 1) {
         const removed = this.blocks.shift();
-        this.queuedFrames -= removed.length / 2;
+        const removedFrames = removed.length / 2 - this.offset;
+        this.queuedFrames -= removedFrames;
         this.offset = 0;
       }
     };
