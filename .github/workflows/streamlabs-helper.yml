@@ -26,3 +26,11 @@ jobs:
         run: cmake --build build/streamlabs-helper --config Release --parallel
       - name: Run protocol smoke test
         run: ctest --test-dir build/streamlabs-helper -C Release --output-on-failure
+
+      - name: Upload Windows audio routing test
+        uses: actions/upload-artifact@v4
+        with:
+          name: sljukebox-windows-audio-test
+          path: build/streamlabs-helper/Release/sljukebox_audio_test.exe
+          if-no-files-found: error
+          retention-days: 14
