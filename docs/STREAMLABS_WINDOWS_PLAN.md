@@ -33,6 +33,7 @@ Add a standalone `SLJukeboxAudio.exe` receiver. It must not include or link the 
 ## Milestones
 
 - [ ] Extract the receiver/playback core from the OBS module into a host-independent library.
+- [x] Add a standalone Windows protocol smoke-test executable that compiles the existing packet authentication and clock-sync code without OBS; verify valid HMAC tags and reject tampered song/effects packets. Windows CI runs it through CTest.
 - [x] Add a standalone build target for the existing local-song decoder, including its Windows Media Foundation fallback, without OBS headers/libraries. This is a compile-time extraction seam only; the decoder is not yet wired to the helper.
 - [x] Add an initial standalone WASAPI output library (48 kHz stereo float endpoint; explicit endpoint ID or Windows default). A GitHub Actions Windows x64 configure/build completed successfully. This is an output foundation only: it is not yet connected to the song receiver/playback core and has not been tested against a physical or virtual endpoint.
 - [ ] Add device enumeration/selection, broader endpoint-format support, and tests for endpoint changes.
