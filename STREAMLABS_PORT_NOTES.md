@@ -63,3 +63,17 @@ A closer read of the native receiver shows why promoting the QA tap alone would 
 5. Build and test in Geometry Dash before starting the Streamlabs Desktop adapter.
 
 No source code has been changed for this follow-up yet. This is a more precise implementation plan based on tracing the actual receiver path; it avoids committing a capture tap that the release receiver would reject or discard.
+
+
+## Direct background-music capture prototype (2026-12-17)
+
+Implemented the first prototype on this branch:
+
+- `src/AudioTap.cpp` now installs a second authenticated FMOD DSP tap on `m_backgroundMusicChannel` as stream 1, alongside the existing global-channel SFX tap. Both taps are rechecked/reinstalled independently as FMOD channel groups become available or change. The music tap is placed after the channel-group fader, matching the SFX tap's volume-aware placement.
+- `obs-plugin/separate-song.cpp` now accepts stream 1 in normal builds, validates it with the existing session key, pins its UDP source port independently, clock-translates it, and queues it separately from SFX.
+- The output path prefers captured music while that stream is active, and falls back to the existing decoded-song path only before the direct stream starts or after it goes stale. It does not switch back and forth during short packet gaps, avoiding two copies of the same music.
+- QA reference recording of stream 1 remains enabled under `OBS_JUKEBOX_QA`.
+
+This is a proof-of-concept step, not a finished standalone build. The current Geode mod still sends its existing song/session metadata and still contains the Fleeym Jukebox integration. The native output is still an OBS/libobs source, not yet a Streamlabs Desktop integration. Geometry Dash runtime testing is still required to confirm that the background-music group contains the desired music consistently in menus, levels, editor, pause/resume, and song transitions.
+
+GitHub Actions runs were triggered for the branch. At the time of this note, the Linux, native-build, and audio-regression runs were queued; no successful build result has been confirmed yet.
