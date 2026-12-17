@@ -55,3 +55,19 @@ requires a 48 kHz, stereo, 32-bit float endpoint mix format.
 This only tests decoder-to-WASAPI output and Streamlabs capture routing. It does
 **not** test Geometry Dash packet reception, song synchronization, game effects,
 or the finished helper. Do not use it as a replacement for the OBS Jukebox plugin.
+
+
+## Geode-integrated Streamlabs preview (Windows)
+
+The Geode mod now contains an early direct WASAPI music-output path; it no longer needs OBS Studio for this path.
+
+1. Install a virtual audio cable such as VB-CABLE.
+2. In Windows Sound settings, set the cable's **playback/render** endpoint as the default **Multimedia** output device.
+3. In Streamlabs Desktop, add the matching cable **recording/capture** endpoint as an **Audio Input Capture** source.
+4. Install the Windows `local.separate_song.geode` artifact from the latest successful **Native builds** workflow.
+5. In Geometry Dash, open the SL Jukebox mod settings and enable **Streamlabs audio output**.
+6. In Jukebox, choose a replacement song and start a level.
+
+If you do not want the game's normal audio mixed into the cable, route Geometry Dash itself to a different Windows output in **Settings > System > Sound > Volume mixer**.
+
+This is an early integration test, not feature-complete: it currently renders the primary music voice only. Effects audio, secondary music voices, pitch-shifter parity, and device selection/format conversion are not yet integrated. The output currently requires the selected Windows endpoint to expose 48 kHz stereo 32-bit float. Keep the existing OBS setup unchanged if you still use the OBS plugin.
