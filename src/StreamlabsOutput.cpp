@@ -4,6 +4,7 @@
 #include "WasapiOutput.hpp"
 #include "../obs-plugin/Decoder.hpp"
 #include <Geode/Geode.hpp>
+#include <windows.h>
 #include <algorithm>
 #include <atomic>
 #include <chrono>
