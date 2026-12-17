@@ -26,3 +26,32 @@ cmake --build build/streamlabs-helper --config Release
 ```
 
 The GitHub Actions workflow `Streamlabs Windows audio helper` runs the same build on `windows-latest`.
+
+## Early Windows audio-routing test
+
+The CI build also produces `sljukebox_audio_test.exe`. This is a deliberately small
+transport test, **not** the finished Geometry Dash receiver: it opens a local audio
+file with the existing decoder and sends it to the Windows default Multimedia
+playback endpoint through WASAPI.
+
+1. Install a virtual audio cable (for example, VB-CABLE).
+2. In Windows sound settings, set the cable's playback/render endpoint as the
+   default Multimedia output device.
+3. In Streamlabs Desktop, add the matching cable recording/capture endpoint as
+   an **Audio Input Capture** source.
+4. Download the `sljukebox-windows-audio-test` artifact from the latest successful
+   **Streamlabs Windows audio helper** workflow run and extract the EXE.
+5. Run it from PowerShell with a local audio file:
+
+   ```powershell
+   .\sljukebox_audio_test.exe "C:\path\to\test-song.mp3"
+   ```
+
+You should hear the file through the virtual cable's monitoring path (if enabled)
+and see the Streamlabs audio meter move. The program uses the default Multimedia
+endpoint, so do not run it until that endpoint is set correctly. It currently
+requires a 48 kHz, stereo, 32-bit float endpoint mix format.
+
+This only tests decoder-to-WASAPI output and Streamlabs capture routing. It does
+**not** test Geometry Dash packet reception, song synchronization, game effects,
+or the finished helper. Do not use it as a replacement for the OBS Jukebox plugin.
