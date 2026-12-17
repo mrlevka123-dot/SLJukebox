@@ -227,10 +227,16 @@ bool WasapiOutput::start(std::wstring const& endpointId) {
     }
 
     m_impl->active.store(true, std::memory_order_release);
-    m_impl->worker = std::thread([impl = m_impl.get(), uninitializeCom] {
+    m_impl->worker = std::thread([impl = m_impl.get()] {
+        HRESULT const threadCom = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        if (FAILED(threadCom) && threadCom != RPC_E_CHANGED_MODE) {
+            impl->fail(hrMessage(L"Worker CoInitializeEx", threadCom));
+            return;
+        }
         impl->run();
-        if (uninitializeCom) CoUninitialize();
+        if (SUCCEEDED(threadCom)) CoUninitialize();
     });
+    if (uninitializeCom) CoUninitialize();
     return true;
 }
 
