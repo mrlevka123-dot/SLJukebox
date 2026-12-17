@@ -22,3 +22,5 @@ jobs:
         run: cmake -S streamlabs-helper -B build/streamlabs-helper -A x64
       - name: Build WASAPI output library
         run: cmake --build build/streamlabs-helper --config Release --parallel
+
+# Keep this workflow scoped to the standalone WASAPI component.
