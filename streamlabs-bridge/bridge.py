@@ -24,7 +24,7 @@ PACKET_HEADER = 60
 MAX_FRAMES = 512
 MAGIC = b"GDSFX3\0\0"
 OUTPUT_MAGIC = b"GDAUD1\0\0"
-OUTPUT_HEADER = struct.Struct("<8sII")
+OUTPUT_HEADER = struct.Struct("<8sIII")
 PACKET_PREFIX = struct.Struct("<8sIIIIQIQ")
 TAG_OFFSET = 44
 SAMPLES_OFFSET = 60
@@ -62,7 +62,7 @@ class AudioRelay(asyncio.DatagramProtocol):
     def __init__(self, key: bytes):
         self.key = key
         self.transport: asyncio.DatagramTransport | None = None
-        self.clients: set = set()
+        self.clients: dict = {}
         self.states = {0: StreamState(), 1: StreamState()}
         self.session_id: int | None = None
         self.accepted = 0
@@ -129,25 +129,50 @@ class AudioRelay(asyncio.DatagramProtocol):
             value = struct.unpack_from("<f", samples, offset)[0]
             if not (value == value and abs(value) != float("inf")):
                 struct.pack_into("<f", samples, offset, 0.0)
-        packet = OUTPUT_HEADER.pack(OUTPUT_MAGIC, rate, frames) + samples
+        packet = OUTPUT_HEADER.pack(OUTPUT_MAGIC, rate, frames, stream) + samples
         self.accepted += 1
-        for client in tuple(self.clients):
-            asyncio.create_task(self._send(client, packet))
+        for client, queue in tuple(self.clients.items()):
+            if queue.full():
+                try:
+                    queue.get_nowait()
+                    queue.task_done()
+                except asyncio.QueueEmpty:
+                    pass
+            try:
+                queue.put_nowait(packet)
+            except asyncio.QueueFull:
+                pass
         now = time.monotonic()
         if now - self.last_status >= 5:
             self.last_status = now
             print(f"Relaying audio: {self.accepted} blocks accepted, {self.rejected} rejected, {len(self.clients)} browser source(s)")
 
-    async def _send(self, client, payload):
+    async def _writer(self, client, queue):
         try:
-            await client.send(payload)
+            while True:
+                payload = await queue.get()
+                try:
+                    await client.send(payload)
+                finally:
+                    queue.task_done()
         except Exception:
-            self.clients.discard(client)
+            pass
+        finally:
+            self.clients.pop(client, None)
 
     def _broadcast_status(self, message: str):
         payload = json.dumps({"type": "status", "message": message})
-        for client in tuple(self.clients):
-            asyncio.create_task(self._send(client, payload))
+        for client, queue in tuple(self.clients.items()):
+            if queue.full():
+                try:
+                    queue.get_nowait()
+                    queue.task_done()
+                except asyncio.QueueEmpty:
+                    pass
+            try:
+                queue.put_nowait(payload)
+            except asyncio.QueueFull:
+                pass
 
 
 async def main():
@@ -165,15 +190,19 @@ async def main():
         if not peer or peer[0] not in ("127.0.0.1", "::1"):
             await websocket.close(code=1008, reason="Loopback clients only")
             return
-        relay.clients.add(websocket)
+        queue = asyncio.Queue(maxsize=128)
+        relay.clients[websocket] = queue
+        writer = asyncio.create_task(relay._writer(websocket, queue))
         print("Streamlabs browser source connected")
-        await websocket.send(json.dumps({"type": "status", "message": "Bridge ready; waiting for Geometry Dash audio"}))
         try:
+            await websocket.send(json.dumps({"type": "status", "message": "Bridge ready; waiting for Geometry Dash audio"}))
             async for _ in websocket:
                 # The browser source is receive-only.
                 pass
         finally:
-            relay.clients.discard(websocket)
+            relay.clients.pop(websocket, None)
+            writer.cancel()
+            await asyncio.gather(writer, return_exceptions=True)
             print("Streamlabs browser source disconnected")
 
     loop = asyncio.get_running_loop()
