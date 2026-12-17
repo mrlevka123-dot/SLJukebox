@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import hmac
 import importlib.util
@@ -31,6 +32,19 @@ class PacketTests(unittest.TestCase):
         self.relay.datagram_received(self.packet(stream=1), ("127.0.0.1", 50000))
         self.assertEqual(self.relay.accepted, 2)
         self.assertEqual(self.relay.rejected, 0)
+
+    def test_relay_header_preserves_stream_id(self):
+        client = object()
+        queue = asyncio.Queue()
+        self.relay.clients[client] = queue
+        self.relay.datagram_received(self.packet(stream=1), ("127.0.0.1", 50000))
+        payload = queue.get_nowait()
+        magic, rate, frames, stream = bridge.OUTPUT_HEADER.unpack_from(payload)
+        self.assertEqual(magic, bridge.OUTPUT_MAGIC)
+        self.assertEqual(rate, 48000)
+        self.assertEqual(frames, 1)
+        self.assertEqual(stream, 1)
+        self.assertEqual(len(payload), 20 + 8)
 
     def test_rejects_bad_tag(self):
         packet = bytearray(self.packet())
