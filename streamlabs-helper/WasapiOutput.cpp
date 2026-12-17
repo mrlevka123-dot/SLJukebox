@@ -174,7 +174,8 @@ bool WasapiOutput::start(std::wstring const& endpointName) {
             HRESULT nameResult = properties->GetValue(PKEY_Device_FriendlyName, &name);
             if (SUCCEEDED(nameResult) && name.vt == VT_LPWSTR && name.pwszVal &&
                 CompareStringOrdinal(name.pwszVal, -1, endpointName.c_str(), -1, TRUE) == CSTR_EQUAL) {
-                device = candidate;
+                candidate->AddRef();
+                device.Reset(candidate.Get());
                 found = true;
             }
             PropVariantClear(&name);
