@@ -99,7 +99,7 @@ void run() {
             }
         }
 
-        auto const nowNs = separate_song::monotonicNowNs();
+        auto const nowNs = monotonicNowNs();
         double elapsed = s.timestamp && nowNs >= s.timestamp ?
             double(nowNs - s.timestamp) / 1e9 : 0.;
         double const rate = std::clamp(std::isfinite(s.rate) ? s.rate : 1., .25, 16.);
