@@ -67,8 +67,45 @@ struct MusicVoice {
 
 static std::map<int, MusicVoice> voices;
 static unsigned nextEpoch = 1;
+#ifdef _WIN32
+static bool streamlabsEnabled = false;
+struct StreamlabsMutedChannel {
+    FMOD::Channel* channel = nullptr;
+    bool wasMuted = false;
+};
+static std::map<int, StreamlabsMutedChannel> streamlabsMutedChannels;
+
+static void restoreStreamlabsMute(int id) {
+    auto found = streamlabsMutedChannels.find(id);
+    if (found == streamlabsMutedChannels.end()) return;
+    if (found->second.channel) found->second.channel->setMute(found->second.wasMuted);
+    streamlabsMutedChannels.erase(found);
+}
+
+static void syncStreamlabsMute(int id, FMOD::Channel* channel, bool mute) {
+    auto found = streamlabsMutedChannels.find(id);
+    if (found != streamlabsMutedChannels.end() && found->second.channel != channel) {
+        // The old FMOD channel has been replaced; never dereference its stale pointer.
+        streamlabsMutedChannels.erase(found);
+        found = streamlabsMutedChannels.end();
+    }
+    if (!mute) {
+        restoreStreamlabsMute(id);
+        return;
+    }
+    if (found == streamlabsMutedChannels.end()) {
+        bool wasMuted = false;
+        if (channel->getMute(&wasMuted) != FMOD_OK) return;
+        streamlabsMutedChannels.emplace(id, StreamlabsMutedChannel{channel, wasMuted});
+    }
+    channel->setMute(true);
+}
+#endif
 
 static void cancelVoice(int id, bool stopped = true) {
+#ifdef _WIN32
+    if (stopped) restoreStreamlabsMute(id);
+#endif
     if (auto it = voices.find(id); it != voices.end()) {
         it->second.continuing = false;
         it->second.duration = 0;
@@ -551,6 +588,14 @@ static bool sampleChannel(FMODAudioEngine* engine, int id, FMODMusic& music, GJB
             out.path = CCFileUtils::get()->fullPathForFilename(music.m_filePath.c_str(), false);
         out.song = "GD music";
     }
+#ifdef _WIN32
+    // Application Audio Capture records the Geometry Dash process. When the separate
+    // replacement stream is active, mute only the original FMOD music voice so Streamlabs
+    // receives the replacement instead of the game's original song.
+    bool const replacementActive = streamlabsEnabled && enabled && id == 0 && out.playing &&
+        !out.path.empty() && out.song != "In-game song" && out.song != "GD music";
+    syncStreamlabsMute(id, channel, replacementActive);
+#endif
     applyObservedStages(out, voice);
     if (previousPath != out.path && !newVoice) out.epoch = ++nextEpoch;
     if (id == 0 || state.song.empty()) state.song = out.song;
@@ -686,9 +731,16 @@ $on_mod(Loaded) {
     audio_tap::enable(enabled);
 #ifdef _WIN32
     streamlabs_output::start();
-    streamlabs_output::setEnabled(Mod::get()->getSettingValue<bool>("streamlabs-output"));
+    streamlabsEnabled = Mod::get()->getSettingValue<bool>("streamlabs-output");
+    streamlabs_output::setEnabled(streamlabsEnabled);
     listenForSettingChanges<bool>("streamlabs-output", [](bool value) {
+        streamlabsEnabled = value;
         streamlabs_output::setEnabled(value);
+        if (!value) {
+            for (auto const& [id, muted] : streamlabsMutedChannels)
+                if (muted.channel) muted.channel->setMute(muted.wasMuted);
+            streamlabsMutedChannels.clear();
+        }
     });
 #endif
     listenForSettingChanges<bool>("enabled", [](bool value) {
