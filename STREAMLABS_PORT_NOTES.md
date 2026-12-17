@@ -148,7 +148,7 @@ This is only the browser playback endpoint. It currently has no server behind it
 
 ### Streamlabs integration choice
 
-The Streamlabs Platform documentation states that the Desktop API is exposed to app pages, not browser-source widgets. The first implementation will therefore use a local companion that serves the browser page and its WebSocket, with the page added to Streamlabs Desktop as a Browser Source. This avoids depending on a native libobs plugin loader or App Store approval for the initial local test. Sources: Streamlabs Platform API docs and developer debugging docs.
+The [Streamlabs Platform API documentation](https://slobs-platform.readme.io/docs/streamlabs-obs-api) states that the Desktop API is exposed to app pages, not browser-source widgets. The [developer debugging guide](https://slobs-platform.readme.io/docs/development-debugging) documents local app testing. The first implementation will therefore use a local companion that serves the browser page and its WebSocket, with the page added to Streamlabs Desktop as a Browser Source. This avoids depending on a native libobs plugin loader or App Store approval for the initial local test.
 
 The companion still needs to:
 1. Receive and authenticate the existing Geometry Dash UDP packets on port 39022.
