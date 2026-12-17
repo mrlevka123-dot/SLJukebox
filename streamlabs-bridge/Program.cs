@@ -41,7 +41,7 @@ sealed class AudioPacket {
     public required float[] Samples { get; init; }
 
     public AudioPacket WithTimestamp(long timestamp) => new() {
-        Stream = Stream,
+        Stream = this.Stream,
         Timestamp = timestamp,
         Sequence = Sequence,
         SampleRate = SampleRate,
@@ -198,8 +198,8 @@ sealed class LocalBridge {
                 queues[0].Clear();
                 queues[1].Clear();
                 pending.Clear();
-                Array.Clear(effectsPorts);
-                Array.Clear(lastEffectsReceived);
+                Array.Clear(effectsPorts, 0, effectsPorts.Length);
+                Array.Clear(lastEffectsReceived, 0, lastEffectsReceived.Length);
             }
             audioSeen = false;
             await SetStatusAsync(true, "Geometry Dash connected — synchronizing audio", token);
@@ -411,7 +411,7 @@ sealed class LocalBridge {
         await client.SendLock.WaitAsync(token);
         try {
             if (client.Socket.State == WebSocketState.Open)
-                await client.Socket.SendAsync(data, type, true, token);
+                await client.Socket.SendAsync(new ArraySegment<byte>(data), type, true, token);
         }
         catch {
             lock (clientsLock) clients.Remove(client);
