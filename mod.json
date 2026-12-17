@@ -6,7 +6,7 @@
   },
   "id": "local.separate_song",
   "name": "SL Jukebox",
-  "version": "v1.3.1",
+  "version": "v1.3.2",
   "developers": [
     "Navinor",
     "babbur"
@@ -55,7 +55,7 @@
     "streamlabs-output": {
       "type": "bool",
       "name": "Streamlabs audio output",
-      "description": "Send replacement music to the Windows default Multimedia output. In Streamlabs Desktop, add Application Audio Capture and select Geometry Dash.",
+      "description": "Send replacement music to a separate Windows playback device. In Streamlabs, capture the matching recording device (for VB-CABLE, CABLE Output).",
       "default": false
     }
   },
