@@ -102,8 +102,11 @@ void run() {
         auto const nowNs = separate_song::monotonicNowNs();
         double elapsed = s.timestamp && nowNs >= s.timestamp ?
             double(nowNs - s.timestamp) / 1e9 : 0.;
-        double const rate = std::clamp(std::isfinite(s.rate) ? s.rate : 1., .25, 4.);
-        double target = std::max(0., s.position + elapsed * rate - s.offset);
+        double const rate = std::clamp(std::isfinite(s.rate) ? s.rate : 1., .25, 16.);
+        double sourcePosition = s.position + elapsed * rate;
+        if (s.looping && s.loopEnd > s.loopStart && sourcePosition >= s.loopEnd)
+            sourcePosition = s.loopStart + std::fmod(sourcePosition - s.loopStart, s.loopEnd - s.loopStart);
+        double target = std::max(0., sourcePosition + s.offset);
         if (openedEpoch != s.epoch || !std::isfinite(decoder.position) ||
             std::abs(decoder.position - target) > .12) {
             if (!decoder.seek(target)) {
@@ -118,7 +121,8 @@ void run() {
             continue;
         }
 
-        decoder.render(pcm.data(), 480, rate);
+        double const correctedRate = rate * (1. + std::clamp((target - decoder.position) * .5, -.005, .005));
+        decoder.render(pcm.data(), 480, correctedRate);
         for (size_t i = 0; i < 480; ++i) {
             uint64_t const frameNs = uint64_t(elapsed * 1e9) + uint64_t(i) * 1000000000ull / 48000;
             float const gain = std::clamp(s.musicVolume * fadeAt(s, frameNs), 0.f, 4.f);
