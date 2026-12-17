@@ -77,3 +77,28 @@ Implemented the first prototype on this branch:
 This is a proof-of-concept step, not a finished standalone build. The current Geode mod still sends its existing song/session metadata and still contains the Fleeym Jukebox integration. The native output is still an OBS/libobs source, not yet a Streamlabs Desktop integration. Geometry Dash runtime testing is still required to confirm that the background-music group contains the desired music consistently in menus, levels, editor, pause/resume, and song transitions.
 
 GitHub Actions runs were triggered for the branch. At the time of this note, the Linux, native-build, and audio-regression runs were queued; no successful build result has been confirmed yet.
+
+
+## Standalone Geometry Dash capture prototype added (2026-12-17)
+
+A first standalone Geode sender has now been added on this branch:
+
+- `src/CaptureOnly.cpp` starts the authenticated loopback bridge, schedules FMOD tap installation, and publishes a minimal global session/clock packet every 100 ms.
+- The global packet is deliberately metadata-only. The receiver uses it to adopt the game session and synchronize packet timestamps; actual music and effects arrive through the two existing FMOD taps.
+- `CMakeLists.txt` now builds only `CaptureOnly.cpp`, `Bridge.cpp`, and `AudioTap.cpp` for the Geode mod. The compiled target no longer includes `JukeboxLink.cpp`, the Jukebox UI, song manifest/file reading, or Node IDs.
+- `mod.json` no longer declares Fleeym Jukebox or Node IDs as dependencies. It has a single capture enable setting.
+- README and Geode about text now describe this as an experimental capture prototype, not a finished Streamlabs release.
+
+### What is not finished
+
+- The desktop receiver is still the OBS Studio native plugin. The Streamlabs Desktop receiver/source has not been implemented.
+- The old Windows/macOS packaging scripts still contain OBS-specific installer logic and references to bundling Fleeym's Jukebox. They are not valid Streamlabs release installers and need a separate rewrite.
+- GitHub Actions builds were triggered by the branch commits but were still queued at the time of this note. No successful compile result is claimed.
+- The capture still needs an in-game test for normal music (menu, level, editor/playtest, pause/resume) and sound effects.
+
+### Next verification
+
+1. Confirm the Windows and macOS Geode build jobs pass with the new three-file target.
+2. Install the generated Geode package without Fleeym's Jukebox and confirm the mod loads.
+3. Test the two FMOD streams against a receiver and verify music/effects remain separate.
+4. Implement a Streamlabs Desktop-compatible receiver, likely as a local companion plus a Streamlabs browser source if the native libobs plugin route is not supported.
