@@ -8,7 +8,7 @@
 #include <mmdeviceapi.h>
 #include <functiondiscoverykeys_devpkey.h>
 #include <ksmedia.h>
-#include <wrl/client.h>
+#include "ComPtr.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -16,7 +16,7 @@
 #include <thread>
 #include <vector>
 
-using Microsoft::WRL::ComPtr;
+template <class T> using ComPtr = SljComPtr<T>;
 
 namespace sljukebox {
 namespace {
