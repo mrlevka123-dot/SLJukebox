@@ -187,7 +187,6 @@ bool WasapiOutput::start(std::wstring const& endpointId) {
 
     m_impl->event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     if (!m_impl->event) {
-        CoTaskMemFree(format);
         m_impl->lastError = L"Could not create the WASAPI render event.";
         m_impl->client.Reset();
         if (uninitializeCom) CoUninitialize();
