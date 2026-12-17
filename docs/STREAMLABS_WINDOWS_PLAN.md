@@ -33,7 +33,8 @@ Add a standalone `SLJukeboxAudio.exe` receiver. It must not include or link the 
 ## Milestones
 
 - [ ] Extract the receiver/playback core from the OBS module into a host-independent library.
-- [ ] Add and test the WASAPI output sink and device enumeration/selection.
+- [x] Add an initial standalone WASAPI output library (48 kHz stereo float endpoint; explicit endpoint ID or Windows default). This is an output foundation only: it is not yet connected to the song receiver/playback core and has not been built or tested on Windows.
+- [ ] Add device enumeration/selection, format conversion, and tests for endpoint changes.
 - [ ] Add the standalone helper executable and lifecycle/diagnostics.
 - [ ] Update the Windows packaging workflow so it does not fetch or link OBS SDK files.
 - [ ] Add setup documentation for routing the virtual cable into Streamlabs Desktop.
