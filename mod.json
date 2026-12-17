@@ -5,52 +5,25 @@
     "mac": "2.2091"
   },
   "id": "local.separate_song",
-  "name": "OBS Jukebox",
-  "version": "v1.3.1",
+  "name": "Streamlabs Jukebox",
+  "version": "v1.4.0",
   "developers": [
-    "Navinor",
-    "babbur"
+    "mrlevka123-dot"
   ],
-  "description": "Play a different song on your OBS stream than in game, with the OBS Jukebox plugin.",
+  "description": "Capture Geometry Dash music and sound effects directly from FMOD for Streamlabs Desktop.",
   "links": {
-    "source": "https://github.com/navinor/OBSJukebox"
-  },
-  "issues": {
-    "info": "Report problems on GitHub.",
-    "url": "https://github.com/navinor/OBSJukebox/issues"
+    "source": "https://github.com/mrlevka123-dot/SLJukebox"
   },
   "settings": {
     "enabled": {
       "type": "bool",
-      "name": "Enable OBS Jukebox",
+      "name": "Enable audio capture",
+      "description": "Send Geometry Dash music and sound effects to the desktop receiver.",
       "default": true
-    },
-    "pitch-shift": {
-      "type": "string",
-      "name": "Pitch shift applies to",
-      "description": "Determines whether pitch shifting set by other mods affects your game and OBS output, or just OBS.",
-      "default": "Both game and OBS",
-      "one-of": ["Both game and OBS", "Just OBS"]
-    },
-    "offset": {
-      "type": "custom:obs-offset",
-      "name": "Song offset (seconds)",
-      "default": 0.0
-    },
-    "update-mode": {
-      "type": "string",
-      "name": "Updates",
-      "description": "Checks for updates on launch. Never closes OBS.",
-      "default": "Ask me",
-      "one-of": ["Ask me", "Install when GD and OBS close", "Install right away", "Don't check"]
     }
   },
   "tags": [
     "utility",
     "music"
-  ],
-  "dependencies": {
-    "fleym.nongd": ">=v3.9.0",
-    "geode.node-ids": ">=v1.23.0"
-  }
+  ]
 }
