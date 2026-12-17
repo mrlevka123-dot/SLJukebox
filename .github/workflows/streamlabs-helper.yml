@@ -1,0 +1,24 @@
+name: Streamlabs Windows audio helper
+
+on:
+  push:
+    branches:
+      - streamlabs/windows-audio-helper
+    paths:
+      - "streamlabs-helper/**"
+      - ".github/workflows/streamlabs-helper.yml"
+  pull_request:
+    paths:
+      - "streamlabs-helper/**"
+      - ".github/workflows/streamlabs-helper.yml"
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure WASAPI output library
+        run: cmake -S streamlabs-helper -B build/streamlabs-helper -A x64
+      - name: Build WASAPI output library
+        run: cmake --build build/streamlabs-helper --config Release --parallel
