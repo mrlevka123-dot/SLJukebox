@@ -104,7 +104,7 @@ sealed class LocalBridge {
         app.MapGet("/pcm-worklet.js", async context => await ServeFile(context, "pcm-worklet.js"));
         app.MapGet("/health", () => Results.Ok(new { ok = true, status }));
 
-        app.Map("/audio", async context => {
+        app.Map("/audio", async (HttpContext context) => {
             if (!context.WebSockets.IsWebSocketRequest) {
                 context.Response.StatusCode = StatusCodes.Status400BadRequest;
                 return;
