@@ -30,19 +30,33 @@
       "name": "Pitch shift applies to",
       "description": "Determines whether pitch shifting set by other mods affects your game and OBS output, or just OBS.",
       "default": "Both game and OBS",
-      "one-of": ["Both game and OBS", "Just OBS"]
+      "one-of": [
+        "Both game and OBS",
+        "Just OBS"
+      ]
     },
     "offset": {
       "type": "custom:obs-offset",
       "name": "Song offset (seconds)",
-      "default": 0.0
+      "default": 0
     },
     "update-mode": {
       "type": "string",
       "name": "Updates",
       "description": "Checks for updates on launch. Never closes OBS.",
       "default": "Ask me",
-      "one-of": ["Ask me", "Install when GD and OBS close", "Install right away", "Don't check"]
+      "one-of": [
+        "Ask me",
+        "Install when GD and OBS close",
+        "Install right away",
+        "Don't check"
+      ]
+    },
+    "streamlabs-output": {
+      "type": "bool",
+      "name": "Streamlabs audio output",
+      "description": "Send replacement music to the Windows default Multimedia output. For Streamlabs, route that output through a virtual audio cable and capture its recording endpoint.",
+      "default": false
     }
   },
   "tags": [
