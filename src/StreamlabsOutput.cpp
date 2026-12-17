@@ -11,10 +11,13 @@
 #include <mutex>
 #include <thread>
 #include <vector>
+#include <string>
 
 namespace separate_song::streamlabs_output {
 namespace {
 std::mutex snapshotMutex;
+std::mutex deviceMutex;
+std::string selectedDevice;
 Snapshot latest;
 std::atomic<bool> enabled{false};
 std::atomic<bool> stopping{false};
@@ -39,15 +42,38 @@ float fadeAt(Snapshot const& s, uint64_t elapsedNs) {
     return gain;
 }
 
+std::wstring widen(std::string const& value) {
+    if (value.empty()) return {};
+    int const size = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value.data(),
+        static_cast<int>(value.size()), nullptr, 0);
+    if (!size) return {};
+    std::wstring result(static_cast<size_t>(size), wchar_t{});
+    MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value.data(),
+        static_cast<int>(value.size()), result.data(), size);
+    return result;
+}
+
 void run() {
     sljukebox::WasapiOutput output;
     Decoder decoder;
     std::string openedPath;
+    std::string activeDevice;
     unsigned openedEpoch = 0;
     auto retryAt = std::chrono::steady_clock::time_point{};
     std::vector<float> pcm(480 * 2);
 
     while (!stopping.load(std::memory_order_acquire)) {
+        std::string requestedDevice;
+        {
+            std::lock_guard lock(deviceMutex);
+            requestedDevice = selectedDevice;
+        }
+        if (requestedDevice != activeDevice) {
+            if (output.running()) output.stop();
+            activeDevice = requestedDevice;
+            retryAt = {};
+        }
+
         if (!enabled.load(std::memory_order_acquire)) {
             if (output.running()) output.stop();
             decoder.close();
@@ -62,13 +88,13 @@ void run() {
                 std::this_thread::sleep_for(std::chrono::milliseconds(50));
                 continue;
             }
-            if (!output.start()) {
-                geode::log::error("Streamlabs audio output could not start: {}", "check the default Multimedia endpoint and its 48 kHz stereo float format");
+            if (!output.start(widen(activeDevice))) {
+                geode::log::error("Streamlabs audio output could not start on '{}': {}", activeDevice.empty() ? "Windows default device" : activeDevice, "check that the playback device exists and is enabled");
                 retryAt = now + std::chrono::seconds(3);
                 std::this_thread::sleep_for(std::chrono::milliseconds(50));
                 continue;
             }
-            geode::log::info("Streamlabs audio output connected to the Windows default Multimedia device");
+            geode::log::info("Streamlabs audio output connected to Windows playback device: {}", activeDevice.empty() ? "default Multimedia device" : activeDevice);
         }
 
         Snapshot s;
@@ -149,6 +175,11 @@ void shutdown() {
 
 void setEnabled(bool value) {
     enabled.store(value, std::memory_order_release);
+}
+
+void setOutputDevice(std::string deviceName) {
+    std::lock_guard lock(deviceMutex);
+    selectedDevice = std::move(deviceName);
 }
 
 void publish(Snapshot const& snapshot) {
