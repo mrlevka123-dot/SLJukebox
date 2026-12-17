@@ -699,10 +699,11 @@ public:
     bool capturedMusicCurrent(uint64_t start) {
         std::lock_guard lock(mutex);
         uint64_t const end = start + uint64_t(blockFrames) * 1000000000ULL / blockRate;
-        return std::any_of(capturedMusic.begin(), capturedMusic.end(), [&](EffectsPacket const& p) {
-            uint64_t const packetEnd = p.timestamp + uint64_t(p.frames) * 1000000000ULL / p.sampleRate;
-            return p.timestamp < end && packetEnd > start;
-        });
+        if (capturedMusic.empty()) return false;
+        auto const& latest = capturedMusic.back();
+        // Once the direct stream is alive, do not fall back to file playback during a brief
+        // packet gap: that would layer two copies of the same in-game music.
+        return latest.timestamp <= end && latest.timestamp + 500000000ULL >= start;
     }
 
     // A packet runs until the next packet in sequence, its last sample blending into that packet's
