@@ -8,7 +8,6 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
-#include <cstdio>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -64,8 +63,7 @@ void run() {
                 continue;
             }
             if (!output.start()) {
-                geode::log::error("Streamlabs audio output could not start: {}",
-                    std::string(output.error().begin(), output.error().end()));
+                geode::log::error("Streamlabs audio output could not start: {}", "check the default Multimedia endpoint and its 48 kHz stereo float format");
                 retryAt = now + std::chrono::seconds(3);
                 std::this_thread::sleep_for(std::chrono::milliseconds(50));
                 continue;
