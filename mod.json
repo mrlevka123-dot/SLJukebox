@@ -29,10 +29,10 @@
       "type": "string",
       "name": "Pitch shift applies to",
       "description": "Determines whether pitch shifting set by other mods affects your game and the separate Jukebox audio output, or just the separate output.",
-      "default": "Both game and output",
+      "default": "Both game and OBS",
       "one-of": [
-        "Both game and output",
-        "Just output"
+        "Both game and OBS",
+        "Just OBS"
       ]
     },
     "offset": {
@@ -47,7 +47,7 @@
       "default": "Ask me",
       "one-of": [
         "Ask me",
-        "Install when Geometry Dash closes",
+        "Install when GD and OBS close",
         "Install right away",
         "Don't check"
       ]
