@@ -5,13 +5,13 @@
     "mac": "2.2091"
   },
   "id": "local.separate_song",
-  "name": "OBS Jukebox",
-  "version": "v1.3.1",
+  "name": "SL Jukebox",
+  "version": "v1.3.3",
   "developers": [
     "Navinor",
     "babbur"
   ],
-  "description": "Play a different song on your OBS stream than in game, with the OBS Jukebox plugin.",
+  "description": "Send Geometry Dash replacement music to a separate Windows audio output for Streamlabs Desktop. The existing OBS integration remains available.",
   "links": {
     "source": "https://github.com/navinor/OBSJukebox"
   },
@@ -22,27 +22,47 @@
   "settings": {
     "enabled": {
       "type": "bool",
-      "name": "Enable OBS Jukebox",
+      "name": "Enable SL Jukebox",
       "default": true
     },
     "pitch-shift": {
       "type": "string",
       "name": "Pitch shift applies to",
-      "description": "Determines whether pitch shifting set by other mods affects your game and OBS output, or just OBS.",
+      "description": "Determines whether pitch shifting set by other mods affects your game and the separate Jukebox audio output, or just the separate output.",
       "default": "Both game and OBS",
-      "one-of": ["Both game and OBS", "Just OBS"]
+      "one-of": [
+        "Both game and OBS",
+        "Just OBS"
+      ]
     },
     "offset": {
       "type": "custom:obs-offset",
       "name": "Song offset (seconds)",
-      "default": 0.0
+      "default": 0
     },
     "update-mode": {
       "type": "string",
       "name": "Updates",
-      "description": "Checks for updates on launch. Never closes OBS.",
+      "description": "Checks for updates on launch.",
       "default": "Ask me",
-      "one-of": ["Ask me", "Install when GD and OBS close", "Install right away", "Don't check"]
+      "one-of": [
+        "Ask me",
+        "Install when GD and OBS close",
+        "Install right away",
+        "Don't check"
+      ]
+    },
+    "streamlabs-output": {
+      "type": "bool",
+      "name": "Streamlabs audio output",
+      "description": "Send replacement music to a separate Windows playback device. In Streamlabs, capture the matching recording device (for VB-CABLE, CABLE Output).",
+      "default": false
+    },
+    "streamlabs-output-device": {
+      "type": "string",
+      "name": "Streamlabs output device",
+      "description": "Exact Windows playback device name for replacement music (for example, CABLE Input). Leave empty to use the default Multimedia playback device.",
+      "default": ""
     }
   },
   "tags": [

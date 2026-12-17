@@ -3,7 +3,7 @@
     #include <mfapi.h>
     #include <mfidl.h>
     #include <mfreadwrite.h>
-    #include <wrl/client.h>
+    #include "../streamlabs-helper/ComPtr.hpp"
     #include <algorithm>
     #include <cmath>
     #include <cstdint>
@@ -13,7 +13,7 @@
 
 class WindowsMediaDecoder {
     template <class T>
-    using Ptr = Microsoft::WRL::ComPtr<T>;
+    using Ptr = SljComPtr<T>;
     // Media Foundation's stream selectors are negative enum values that its methods take as DWORD.
     static constexpr DWORD audioStream = static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM),
                            allStreams = static_cast<DWORD>(MF_SOURCE_READER_ALL_STREAMS),

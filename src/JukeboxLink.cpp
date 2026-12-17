@@ -501,7 +501,7 @@ class OBSRowControl : public CCNode {
     Ref<CCMenuItemSpriteExtra> m_checkbox;
     CCSprite* m_sprite = nullptr;
     geode::Label* m_gameLabel = nullptr;
-    geode::Label* m_obsLabel = nullptr;
+    geode::Label* m_streamlabsLabel = nullptr;
     bool m_checked = false;
 
 public:
@@ -527,10 +527,10 @@ public:
         control->m_gameLabel->setID("game-label"_spr);
         control->m_gameLabel->setScale(.25f);
         control->addChild(control->m_gameLabel);
-        control->m_obsLabel = geode::Label::create("OBS", "bigFont.fnt");
-        control->m_obsLabel->setID("obs-label"_spr);
-        control->m_obsLabel->setScale(.25f);
-        control->addChild(control->m_obsLabel);
+        control->m_streamlabsLabel = geode::Label::create("Streamlabs", "bigFont.fnt");
+        control->m_streamlabsLabel->setID("streamlabs-label"_spr);
+        control->m_streamlabsLabel->setScale(.25f);
+        control->addChild(control->m_streamlabsLabel);
         control->scheduleUpdate();
         return control;
     }
@@ -595,11 +595,11 @@ public:
                 CCPoint{0, -23}
             );
             m_gameLabel->setVisible(shown);
-            m_obsLabel->setPosition(
+            m_streamlabsLabel->setPosition(
                 convertToNodeSpace(menu->convertToWorldSpace(m_checkbox->getPosition())) +
                 CCPoint{0, -23}
             );
-            m_obsLabel->setVisible(shown);
+            m_streamlabsLabel->setVisible(shown);
         }
         if (checked != m_checked) {
             m_checked = checked;
