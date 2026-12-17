@@ -1,0 +1,52 @@
+name: Streamlabs Geometry Dash mod
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'src/**'
+      - 'CMakeLists.txt'
+      - 'mod.json'
+      - 'scripts/build-mod.py'
+      - 'scripts/fetch-dependencies.py'
+      - 'scripts/dependencies.lock.json'
+      - '.github/workflows/streamlabs-mod.yml'
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'CMakeLists.txt'
+      - 'mod.json'
+      - 'scripts/build-mod.py'
+      - 'scripts/fetch-dependencies.py'
+      - 'scripts/dependencies.lock.json'
+      - '.github/workflows/streamlabs-mod.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: streamlabs-mod-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  windows-mod:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          submodules: true
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: build/cpm
+          key: geode-cpm-windows-${{ hashFiles('scripts/dependencies.lock.json') }}
+          restore-keys: geode-cpm-windows-
+      - name: Build standalone Windows Geode mod
+        run: python3 scripts/build-mod.py windows
+      - uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08
+        with:
+          name: streamlabs-geometry-dash-mod-windows
+          path: artifacts/windows/local.separate_song.geode
+          if-no-files-found: error
+          retention-days: 14
