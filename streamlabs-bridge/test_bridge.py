@@ -3,10 +3,12 @@ import hmac
 import importlib.util
 import pathlib
 import struct
+import sys
 import unittest
 
 SPEC = importlib.util.spec_from_file_location("bridge", pathlib.Path(__file__).with_name("bridge.py"))
 bridge = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = bridge
 SPEC.loader.exec_module(bridge)
 
 
