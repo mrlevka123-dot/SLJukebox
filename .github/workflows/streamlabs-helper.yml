@@ -24,3 +24,5 @@ jobs:
         run: cmake -S streamlabs-helper -B build/streamlabs-helper -A x64
       - name: Build standalone Windows audio components
         run: cmake --build build/streamlabs-helper --config Release --parallel
+      - name: Run protocol smoke test
+        run: ctest --test-dir build/streamlabs-helper -C Release --output-on-failure
