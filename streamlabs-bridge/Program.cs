@@ -43,10 +43,10 @@ sealed class AudioPacket {
     public AudioPacket WithTimestamp(long timestamp) => new() {
         Stream = this.Stream,
         Timestamp = timestamp,
-        Sequence = Sequence,
-        SampleRate = SampleRate,
-        Frames = Frames,
-        Samples = Samples
+        Sequence = this.Sequence,
+        SampleRate = this.SampleRate,
+        Frames = this.Frames,
+        Samples = this.Samples
     };
 }
 
@@ -197,7 +197,9 @@ sealed class LocalBridge {
 
         var newSession = ReadU64(data, 1304);
         if (newSession == 0) return;
-        if (session != newSession || gamePeer is null || gamePeer.Port != from.Port) {
+        var newGameSession = session != newSession || gamePeer is null || gamePeer.Port != from.Port;
+        var wasConnected = connected;
+        if (newGameSession) {
             session = newSession;
             gamePeer = new IPEndPoint(from.Address, from.Port);
             clock.Reset();
@@ -210,11 +212,12 @@ sealed class LocalBridge {
                 Array.Clear(lastEffectsReceived, 0, lastEffectsReceived.Length);
             }
             audioSeen = false;
-            await SetStatusAsync(true, "Geometry Dash connected — synchronizing audio", token);
         }
 
         Interlocked.Exchange(ref lastSongReceived, now);
         connected = true;
+        if (newGameSession || !wasConnected)
+            await SetStatusAsync(true, "Geometry Dash connected — synchronizing audio", token);
         if (now - lastProbe >= 250_000_000)
             await SendProbeAsync(now, token);
     }
