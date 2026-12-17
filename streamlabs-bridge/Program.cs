@@ -95,7 +95,7 @@ sealed class LocalBridge {
         if (key is null)
             Console.WriteLine("Waiting for the Geometry Dash mod to create its local link key.");
 
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(Array.Empty<string>());
         builder.WebHost.UseUrls($"http://127.0.0.1:{HttpPort}");
         var app = builder.Build();
         app.UseWebSockets();
@@ -202,7 +202,7 @@ sealed class LocalBridge {
                 Array.Clear(lastEffectsReceived);
             }
             audioSeen = false;
-            await SetStatusAsync(false, "Geometry Dash connected — synchronizing audio", token);
+            await SetStatusAsync(true, "Geometry Dash connected — synchronizing audio", token);
         }
 
         lastSongReceived = now;
