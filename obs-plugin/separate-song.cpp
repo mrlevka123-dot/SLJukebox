@@ -514,6 +514,15 @@ class Receiver {
             return;
         }
         if (!clock.translate(effect.timestamp) || !effectsCurrent(effect.timestamp, now)) return;
+#ifdef OBS_JUKEBOX_QA
+        if (effect.stream == 1 && reference) {
+            std::fill(
+                std::begin(effect.samples) + effect.frames * 2, std::end(effect.samples), 0.f
+            );
+            std::fwrite(&effect, sizeof(effect), 1, reference);
+            std::fflush(reference);
+        }
+#endif
         queueEffects(effect);
     }
 
