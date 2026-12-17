@@ -20,6 +20,6 @@ The companion accepts the Geode mod's authenticated UDP packets on port 39022 an
 - Packet size: exactly 480 stereo frames (10 ms; 3,840 bytes) per binary WebSocket message
 - Optional status message: JSON text, for example `{"type":"status","connected":true,"message":"Connected"}`
 
-The page uses an AudioWorklet, prebuffers five blocks (50 ms), caps its queue at 400 ms, and reconnects automatically if the local bridge closes.
+The page uses an AudioWorklet, prebuffers five blocks (50 ms), caps its queue at 400 ms, and reconnects automatically if the local bridge closes. It attempts autoplay; if Streamlabs' browser environment blocks audio until a user gesture, use the Browser Source's **Interact** command and click **Enable audio**.
 
 This is an experimental path. It still needs build verification and an in-game test in Streamlabs Desktop.
