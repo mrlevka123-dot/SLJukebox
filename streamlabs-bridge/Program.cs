@@ -232,9 +232,14 @@ sealed class LocalBridge {
         var t1 = ToLong(ReadU64(data, 24));
         var t2 = ToLong(ReadU64(data, 32));
         var t3 = ToLong(ReadU64(data, 40));
-        if (!probes.Remove(t1) || !clock.Observe(t1, t2, t3, now)) return;
+        if (!probes.Remove(t1) || !clock.Observe(t1, t2, t3, now, out var clockJump)) return;
 
         lock (queueLock) {
+            if (clockJump) {
+                queues[0].Clear();
+                queues[1].Clear();
+                pending.Clear();
+            }
             while (pending.Count > 0) {
                 var waiting = pending.Dequeue();
                 var translated = waiting.Timestamp;
@@ -505,7 +510,8 @@ sealed class LocalBridge {
             return offset + Math.Clamp(difference, -limit, limit);
         }
 
-        public bool Observe(long t1, long t2, long t3, long t4) {
+        public bool Observe(long t1, long t2, long t3, long t4, out bool changed) {
+            changed = false;
             if (t1 < 0 || t2 < 0 || t3 < t2 || t4 < t1 ||
                 t4 - t1 > 100_000_000 || t3 - t2 > t4 - t1)
                 return false;
@@ -513,6 +519,7 @@ sealed class LocalBridge {
             var candidate = ((t1 - t2) / 2) + ((t4 - t3) / 2);
             var jump = Valid && Math.Abs((double)candidate - OffsetAt(t3)) > 50_000_000;
             if (!Valid || jump || rtt <= bestRtt + (t4 - bestAt) / 1000) {
+                changed = jump;
                 offset = !Valid || jump ? candidate : OffsetAt(t3);
                 targetOffset = candidate;
                 adjustmentAt = t3;
