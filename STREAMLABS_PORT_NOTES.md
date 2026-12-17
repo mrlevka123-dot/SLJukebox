@@ -191,3 +191,28 @@ Also replaced concurrent fire-and-forget WebSocket sends with one ordered writer
 Added a unit test verifying that stream ID survives relay framing. Updated both component READMEs. CI runs for the bridge and native builds were still queued at the time of this note; there is no verified green build or live Streamlabs test yet.
 
 Remaining audio quality work: align the independent streams more precisely using their monotonic timestamps and verify drift/latency in a real Geometry Dash session.
+
+
+## Local Streamlabs companion receiver added (2026-12-17)
+
+Added a Windows/.NET 8 companion under `streamlabs-bridge/`:
+
+- Binds UDP `127.0.0.1:39022` to receive the Geode mod's session and FMOD audio packets.
+- Reads the per-user link key created by the mod and verifies packet HMACs before accepting audio.
+- Adopts the global Geometry Dash session packet and performs the existing signed `GDCLK1` clock-sync exchange.
+- Separates stream 1 (background music) from stream 0 (sound effects), translates their timestamps, resamples both to 48 kHz stereo, and mixes 10 ms output blocks.
+- Serves the browser source over HTTP on `127.0.0.1:39023` and broadcasts PCM over WebSocket `/audio`.
+
+The browser source now hides its debug label by default; add `?debug=1` to show status while testing. The README contains the development launch command and Browser Source URL.
+
+### Current verification status
+
+- Source files are committed to the development branch.
+- A GitHub Actions build workflow was added for the .NET companion.
+- CI jobs have been created but are still queued; no successful build is claimed yet.
+- No in-game audio test has been performed. The packet receiver, timestamp synchronization, resampling, and browser playback all need end-to-end verification.
+- The old OBS plugin/installer code remains in the repository as legacy material; the new Streamlabs route does not use it. Close any process already bound to UDP port 39022 before running the companion.
+
+### Next test
+
+Build the companion and standalone Geode mod, install the Geode package without Fleeym's Jukebox, run the companion, add `http://127.0.0.1:39023/` as a Streamlabs Browser Source, then verify menu music, level music, editor/playtest music, pause/resume, and sound effects.
