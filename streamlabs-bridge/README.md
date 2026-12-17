@@ -28,6 +28,7 @@ In Streamlabs Desktop, add a **Browser Source** and set its URL to `http://127.0
 
 - Authenticates the mod's song, clock-sync, and audio packets with the per-user HMAC-SHA256 link key.
 - Keeps the UDP listener and HTTP/WebSocket server bound to `127.0.0.1`; it is not exposed to the LAN.
+- Checks the WebSocket Origin against the bundled browser page's loopback origin to block unrelated websites from opening the audio socket.
 - Uses clock probes to translate the game's monotonic timestamps to the companion's clock.
 - Mixes the independent music and sound-effects buses on a shared 48 kHz timeline.
 - Sends 10 ms stereo float32 PCM blocks to an AudioWorklet in the browser source.
