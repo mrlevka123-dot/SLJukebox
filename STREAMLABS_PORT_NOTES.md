@@ -216,3 +216,25 @@ The browser source now hides its debug label by default; add `?debug=1` to show 
 ### Next test
 
 Build the companion and standalone Geode mod, install the Geode package without Fleeym's Jukebox, run the companion, add `http://127.0.0.1:39023/` as a Streamlabs Browser Source, then verify menu music, level music, editor/playtest music, pause/resume, and sound effects.
+
+
+## Current Streamlabs receiver implementation (2026-12-17)
+
+The supported receiver path is now the .NET 8 companion plus a normal Streamlabs Desktop Browser Source. This supersedes the earlier Platform-app/manifest experiment and the short-lived Python UDP-to-WebSocket prototype; those obsolete files have been removed to avoid conflicting setup instructions.
+
+- `streamlabs-bridge/Program.cs` receives the capture mod's authenticated GDSONG1 session heartbeat, GDCLK1 clock probes/replies, and GDSFX3 audio datagrams.
+- The companion verifies HMAC-SHA256 tags using the same per-user key written by the Geode mod.
+- It synchronizes the game's monotonic clock to the companion clock, maintains separate timestamp-ordered queues for music and effects, and mixes them into 48 kHz stereo blocks.
+- `streamlabs-source/index.html` and `pcm-worklet.js` are served by the companion and play 10 ms PCM blocks through an AudioWorklet. The browser source URL to add in Streamlabs Desktop is `http://127.0.0.1:39023/`.
+- HTTP and UDP listeners bind to loopback only. The WebSocket endpoint also checks the browser Origin against the bundled local page.
+- The old Python relay and Platform-app prototype were removed. The C# bridge is the single supported development path.
+
+The Streamlabs GitHub Actions workflow now builds the .NET 8 project and publishes a self-contained Windows x64 artifact. The latest workflow was queued when this note was written; no successful build or downloadable artifact has yet been confirmed.
+
+### Remaining work
+
+1. Confirm the Windows CI build and self-contained publish succeed; inspect logs if they fail.
+2. Package the Geode mod and companion into a simple install/run experience (the existing OBS installer remains obsolete).
+3. Test on Streamlabs Desktop 1.22.6 with Geometry Dash: menu music, level music, sound effects, editor/playtest, pause/resume, level changes, and game restart.
+4. Tune buffering and verify no drift, clipping, or duplicated audio during long sessions.
+5. Keep the receiver loopback-only and ensure it shuts down cleanly when Streamlabs closes.
