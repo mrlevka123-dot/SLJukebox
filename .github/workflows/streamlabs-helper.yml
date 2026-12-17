@@ -18,9 +18,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Configure WASAPI output library
+        with:
+          submodules: recursive
+      - name: Configure standalone Windows audio components
         run: cmake -S streamlabs-helper -B build/streamlabs-helper -A x64
-      - name: Build WASAPI output library
+      - name: Build standalone Windows audio components
         run: cmake --build build/streamlabs-helper --config Release --parallel
-
-# Keep this workflow scoped to the standalone WASAPI component.
