@@ -177,7 +177,7 @@ struct Tap {
         description.userdata = this;
         if (engine->m_system->createDSP(&description, &dsp) != FMOD_OK) return false;
         int position = FMOD_CHANNELCONTROL_DSP_HEAD;
-        if (id == 0) {
+        if (id == 0 || id == 1) {
             FMOD::DSP* fader = nullptr;
             if (group->getDSP(FMOD_CHANNELCONTROL_DSP_FADER, &fader) != FMOD_OK ||
                 group->getDSPIndex(fader, &position) != FMOD_OK) {
@@ -229,7 +229,7 @@ struct Tap {
 };
 
 Tap* effects = nullptr;
-Tap* reference = nullptr;
+Tap* music = nullptr;
 bool attachFailureLogged = false;
 
 // Frees the Tap after FMOD released its DSP. When FMOD would not lock the chain, the render
@@ -257,47 +257,58 @@ void install() {
     auto now = monotonicNowNs();
     if (now < nextAttach) return;
     auto engine = FMODAudioEngine::get();
-    if (!engine || !engine->m_globalChannel) return;
-    if (effects && effects->attachedTo(engine->m_globalChannel)) return;
-    retireTap(effects);
-    retireTap(reference);
-    auto* tap = new Tap();
-    tap->enabled = captureEnabled;
-    if (!tap->attach(engine, engine->m_globalChannel, 0)) {
-        retireTap(tap);
+    if (!engine || !engine->m_globalChannel || !engine->m_backgroundMusicChannel) return;
+
+    bool failed = false;
+    if (!effects || !effects->attachedTo(engine->m_globalChannel)) {
+        retireTap(effects);
+        auto* tap = new Tap();
+        tap->enabled = captureEnabled;
+        if (tap->attach(engine, engine->m_globalChannel, 0)) {
+            effects = tap;
+            log::info("OBS effects tap attached at {} Hz", effects->rate);
+        }
+        else {
+            retireTap(tap);
+            failed = true;
+        }
+    }
+    if (!music || !music->attachedTo(engine->m_backgroundMusicChannel)) {
+        retireTap(music);
+        auto* tap = new Tap();
+        tap->enabled = captureEnabled;
+        if (tap->attach(engine, engine->m_backgroundMusicChannel, 1)) {
+            music = tap;
+            log::info("OBS background-music tap attached at {} Hz", music->rate);
+        }
+        else {
+            retireTap(tap);
+            failed = true;
+        }
+    }
+    if (failed) {
         nextAttach = now + uint64_t(retrySeconds) * 1000000000;
         retrySeconds = std::min(retrySeconds * 2, 30u);
         if (!attachFailureLogged) {
             attachFailureLogged = true;
-            log::error("OBS effects tap could not attach; retrying with backoff");
+            log::error("OBS audio tap could not attach; retrying with backoff");
         }
         return;
     }
-    effects = tap;
     attachFailureLogged = false;
     retrySeconds = 1;
-    log::info("OBS effects tap attached at {} Hz", effects->rate);
-#ifdef OBS_JUKEBOX_QA
-    static bool const calibrate = std::getenv("SEPARATE_SONG_CALIBRATE") != nullptr;
-    if (calibrate) {
-        engine->setBackgroundMusicVolume(.5f);
-        engine->setEffectsVolume(.5f);
-        auto* ref = new Tap();
-        if (ref->attach(engine, engine->m_backgroundMusicChannel, 1)) reference = ref;
-        else retireTap(ref);
-    }
-#endif
 }
 
 void shutdown() {
     terminated = true;
     retireTap(effects);
-    retireTap(reference);
+    retireTap(music);
 }
 
 void enable(bool value) {
     captureEnabled = value;
     if (effects) effects->enabled = value;
+    if (music) music->enabled = value;
 }
 
 bool enabled() {
