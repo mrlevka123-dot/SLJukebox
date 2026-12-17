@@ -10,7 +10,7 @@
 namespace sljukebox {
 
 // Windows shared-mode WASAPI output for interleaved 48 kHz stereo float PCM.
-// The selected endpoint must expose a 48 kHz, stereo, 32-bit IEEE-float mix format.
+// Windows shared-mode audio engine converts this to the selected endpoint's mix format.
 // Calls to write() are made by the playback worker; WASAPI owns its separate render thread.
 class WasapiOutput {
 public:
