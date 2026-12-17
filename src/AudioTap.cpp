@@ -257,7 +257,7 @@ void install() {
     auto now = monotonicNowNs();
     if (now < nextAttach) return;
     auto engine = FMODAudioEngine::get();
-    if (!engine || !engine->m_globalChannel || !engine->m_backgroundMusicChannel) return;
+    if (!engine || !engine->m_globalChannel) return;
 
     bool failed = false;
     if (!effects || !effects->attachedTo(engine->m_globalChannel)) {
@@ -273,7 +273,10 @@ void install() {
             failed = true;
         }
     }
-    if (!music || !music->attachedTo(engine->m_backgroundMusicChannel)) {
+    if (!engine->m_backgroundMusicChannel) {
+        retireTap(music);
+    }
+    else if (!music || !music->attachedTo(engine->m_backgroundMusicChannel)) {
         retireTap(music);
         auto* tap = new Tap();
         tap->enabled = captureEnabled;
