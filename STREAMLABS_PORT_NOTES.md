@@ -133,3 +133,25 @@ Added `streamlabs-app/manifest.json`, `streamlabs-app/index.html`, and `streamla
 5. Test the capture mod and Streamlabs source together in Geometry Dash.
 
 The Streamlabs browser source is a scaffold, not a finished integration. No release binary is being claimed.
+
+
+## Streamlabs browser-source playback prototype (2026-12-17)
+
+Added `streamlabs-source/index.html` and `streamlabs-source/pcm-worklet.js`:
+
+- The page opens a same-origin WebSocket at `/audio`.
+- It accepts one 3,840-byte binary message per 10 ms block: 480 stereo frames of 48 kHz float32 PCM.
+- An AudioWorklet outputs the PCM, prebuffers five blocks (50 ms), and caps its queue at 400 ms so browser stalls do not create unbounded delay.
+- It reconnects when the local bridge disconnects and displays a small connection status.
+
+This is only the browser playback endpoint. It currently has no server behind it and cannot play the captured game audio yet.
+
+### Streamlabs integration choice
+
+The Streamlabs Platform documentation states that the Desktop API is exposed to app pages, not browser-source widgets. The first implementation will therefore use a local companion that serves the browser page and its WebSocket, with the page added to Streamlabs Desktop as a Browser Source. This avoids depending on a native libobs plugin loader or App Store approval for the initial local test. Sources: Streamlabs Platform API docs and developer debugging docs.
+
+The companion still needs to:
+1. Receive and authenticate the existing Geometry Dash UDP packets on port 39022.
+2. Adopt the session and perform the existing GDCLK1 clock-sync handshake.
+3. Resample/mix the music and effects streams into 48 kHz stereo 10 ms blocks.
+4. Broadcast those blocks to connected browser sources on `/audio`.
