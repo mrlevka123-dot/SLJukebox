@@ -12,9 +12,7 @@
 
 #include <algorithm>
 #include <atomic>
-#include <condition_variable>
 #include <cstring>
-#include <mutex>
 #include <thread>
 #include <vector>
 
@@ -52,10 +50,11 @@ struct WasapiOutput::Impl {
     HANDLE event = nullptr;
     std::thread worker;
     std::atomic<bool> active{false};
-    mutable std::mutex queueMutex;
+    // Single-producer/single-consumer ring; the render thread never waits on a mutex.
     std::vector<float> queue = std::vector<float>(queueFrames * channels);
-    std::size_t readFrame = 0;
-    std::size_t queuedFrames = 0;
+    std::atomic<std::uint64_t> writeFrame{0};
+    std::atomic<std::uint64_t> readFrame{0};
+    UINT32 bufferFrames = 0;
     std::wstring lastError;
 
     ~Impl() {
@@ -77,8 +76,9 @@ struct WasapiOutput::Impl {
         client.Reset();
         if (event) CloseHandle(event);
         event = nullptr;
-        std::lock_guard lock(queueMutex);
-        readFrame = queuedFrames = 0;
+        writeFrame.store(0, std::memory_order_relaxed);
+        readFrame.store(0, std::memory_order_relaxed);
+        bufferFrames = 0;
     }
 
     void run() {
@@ -100,20 +100,8 @@ struct WasapiOutput::Impl {
             }
             UINT32 available = 0;
             // GetBuffer must be paired with ReleaseBuffer, including silent underruns.
-            WAVEFORMATEX* mix = nullptr;
-            hr = client->GetMixFormat(&mix);
-            if (FAILED(hr) || !mix) {
-                fail(hrMessage(L"GetMixFormat", hr));
-                break;
-            }
-            UINT32 bufferFrames = 0;
-            hr = client->GetBufferSize(&bufferFrames);
-            CoTaskMemFree(mix);
-            if (FAILED(hr)) {
-                fail(hrMessage(L"GetBufferSize", hr));
-                break;
-            }
-            available = bufferFrames > padding ? bufferFrames - padding : 0;
+            UINT32 const endpointBufferFrames = bufferFrames;
+            available = endpointBufferFrames > padding ? endpointBufferFrames - padding : 0;
             if (!available) continue;
 
             BYTE* destination = nullptr;
@@ -123,19 +111,17 @@ struct WasapiOutput::Impl {
                 break;
             }
             auto* output = reinterpret_cast<float*>(destination);
-            std::size_t copied = 0;
-            {
-                std::lock_guard lock(queueMutex);
-                copied = std::min<std::size_t>(available, queuedFrames);
-                std::size_t first = std::min(copied, queueFrames - readFrame);
-                std::memcpy(output, queue.data() + readFrame * channels,
-                    first * channels * sizeof(float));
-                if (copied > first)
-                    std::memcpy(output + first * channels, queue.data(),
-                        (copied - first) * channels * sizeof(float));
-                readFrame = (readFrame + copied) % queueFrames;
-                queuedFrames -= copied;
-            }
+            std::uint64_t const read = readFrame.load(std::memory_order_relaxed);
+            std::uint64_t const write = writeFrame.load(std::memory_order_acquire);
+            std::size_t const copied = std::min<std::uint64_t>(available, write - read);
+            std::size_t const offset = static_cast<std::size_t>(read % queueFrames);
+            std::size_t const first = std::min(copied, queueFrames - offset);
+            std::memcpy(output, queue.data() + offset * channels,
+                first * channels * sizeof(float));
+            if (copied > first)
+                std::memcpy(output + first * channels, queue.data(),
+                    (copied - first) * channels * sizeof(float));
+            readFrame.store(read + copied, std::memory_order_release);
             if (copied < available)
                 std::fill(output + copied * channels, output + available * channels, 0.f);
 
@@ -230,6 +216,14 @@ bool WasapiOutput::start(std::wstring const& endpointId) {
         return false;
     }
 
+    hr = m_impl->client->GetBufferSize(&m_impl->bufferFrames);
+    if (FAILED(hr) || !m_impl->bufferFrames) {
+        m_impl->lastError = hrMessage(L"GetBufferSize", hr);
+        m_impl->shutdown();
+        if (uninitializeCom) CoUninitialize();
+        return false;
+    }
+
     m_impl->active.store(true, std::memory_order_release);
     m_impl->worker = std::thread([impl = m_impl.get()] {
         HRESULT const threadCom = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -250,16 +244,18 @@ void WasapiOutput::stop() {
 
 bool WasapiOutput::write(float const* samples, std::size_t frames) {
     if (!samples || !frames || !running()) return false;
-    std::lock_guard lock(m_impl->queueMutex);
-    if (frames > queueFrames - m_impl->queuedFrames) return false;
-    std::size_t writeFrame = (m_impl->readFrame + m_impl->queuedFrames) % queueFrames;
-    std::size_t first = std::min(frames, queueFrames - writeFrame);
-    std::memcpy(m_impl->queue.data() + writeFrame * channels, samples,
+    std::uint64_t const write = m_impl->writeFrame.load(std::memory_order_relaxed);
+    std::uint64_t const read = m_impl->readFrame.load(std::memory_order_acquire);
+    std::uint64_t const used = write - read;
+    if (used > queueFrames || frames > queueFrames - used) return false;
+    std::size_t const offset = static_cast<std::size_t>(write % queueFrames);
+    std::size_t const first = std::min(frames, queueFrames - offset);
+    std::memcpy(m_impl->queue.data() + offset * channels, samples,
         first * channels * sizeof(float));
     if (frames > first)
         std::memcpy(m_impl->queue.data(), samples + first * channels,
             (frames - first) * channels * sizeof(float));
-    m_impl->queuedFrames += frames;
+    m_impl->writeFrame.store(write + frames, std::memory_order_release);
     return true;
 }
 
