@@ -20,9 +20,9 @@ public:
     WasapiOutput(WasapiOutput const&) = delete;
     WasapiOutput& operator=(WasapiOutput const&) = delete;
 
-    // endpointId is the Windows MMDevice endpoint ID. Empty selects the default
-    // multimedia render endpoint (e.g. the playback side of a virtual audio cable).
-    bool start(std::wstring const& endpointId = {});
+    // endpointName is a Windows playback-device friendly name (or MMDevice ID).
+    // Empty selects the default multimedia render endpoint.
+    bool start(std::wstring const& endpointName = {});
     void stop();
 
     // Enqueues frames from one playback-producer thread. Returns false if output is stopped or the bounded queue is full.
