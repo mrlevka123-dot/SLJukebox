@@ -3,17 +3,15 @@ project(SeparateSong LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 option(OBS_JUKEBOX_QA "Enable test-only environment overrides" OFF)
-add_library(${PROJECT_NAME} SHARED src/main.cpp src/Bridge.cpp src/JukeboxLink.cpp src/AudioTap.cpp src/EffectsPlayback.cpp src/OffsetSetting.cpp src/PauseVolume.cpp src/LevelIdentity.cpp src/Shutdown.cpp src/UpdateRules.cpp src/UpdateCrypto.cpp src/UpdatePlatform.cpp src/Updater.cpp)
-if(APPLE)
-  enable_language(OBJCXX)
-  target_sources(${PROJECT_NAME} PRIVATE src/MacInput.mm)
-  target_link_libraries(${PROJECT_NAME} "-framework Cocoa" "-framework Security" "-framework CoreFoundation")
-endif()
-# The Jukebox version whose vendored headers the mod is built against. JukeboxLink turns the
-# integration off on any other minor version, since it reads Jukebox's fields at these headers' offsets.
-set(JUKEBOX_VERSION 3.9.1)
-target_include_directories(${PROJECT_NAME} PRIVATE vendor/jukebox-${JUKEBOX_VERSION})
-target_compile_definitions(${PROJECT_NAME} PRIVATE JUKEBOX_VERSION="${JUKEBOX_VERSION}")
+
+# Standalone capture deliberately builds no Jukebox UI, song-file reader, or Node IDs hooks.
+# The two FMOD taps provide music and effects; CaptureOnly publishes only session/clock metadata.
+add_library(${PROJECT_NAME} SHARED
+  src/CaptureOnly.cpp
+  src/Bridge.cpp
+  src/AudioTap.cpp
+)
+
 if(OBS_JUKEBOX_QA)
   target_compile_definitions(${PROJECT_NAME} PRIVATE OBS_JUKEBOX_QA=1)
 endif()
@@ -33,6 +31,4 @@ if(NOT DEFINED ENV{GEODE_SDK})
   message(FATAL_ERROR "Set GEODE_SDK to the Geode SDK directory")
 endif()
 add_subdirectory($ENV{GEODE_SDK} ${CMAKE_BINARY_DIR}/geode)
-# Jukebox comes from the vendored headers rather than the Geode index. Node IDs is a
-# runtime dependency, used only for its node IDs, so the build doesn't fetch it either.
-setup_geode_mod(${PROJECT_NAME} DONT_INSTALL EXTERNALS fleym.nongd:v${JUKEBOX_VERSION} geode.node-ids:v1.23.0)
+setup_geode_mod(${PROJECT_NAME} DONT_INSTALL)
