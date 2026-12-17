@@ -1,0 +1,156 @@
+#include "StreamlabsOutput.hpp"
+#ifdef _WIN32
+#include "WasapiOutput.hpp"
+#include "../obs-plugin/Decoder.hpp"
+#include <Geode/Geode.hpp>
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <mutex>
+#include <thread>
+#include <vector>
+
+namespace separate_song::streamlabs_output {
+namespace {
+std::mutex snapshotMutex;
+Snapshot latest;
+std::atomic<bool> enabled{false};
+std::atomic<bool> stopping{false};
+std::thread worker;
+
+float fadeAt(Snapshot const& s, uint64_t elapsedNs) {
+    float gain = s.triggerGain;
+    uint64_t previousTime = 0;
+    float previousGain = gain;
+    for (unsigned i = 0; i < std::min(s.fadeCount, 8u); ++i) {
+        auto const& point = s.fades[i];
+        if (elapsedNs < point.offsetNs) {
+            if (point.offsetNs <= previousTime) return point.gain;
+            float const t = float(double(elapsedNs - previousTime) /
+                                  double(point.offsetNs - previousTime));
+            return previousGain + (point.gain - previousGain) * t;
+        }
+        previousTime = point.offsetNs;
+        previousGain = point.gain;
+        gain = point.gain;
+    }
+    return gain;
+}
+
+void run() {
+    sljukebox::WasapiOutput output;
+    Decoder decoder;
+    std::string openedPath;
+    unsigned openedEpoch = 0;
+    auto retryAt = std::chrono::steady_clock::time_point{};
+    std::vector<float> pcm(480 * 2);
+
+    while (!stopping.load(std::memory_order_acquire)) {
+        if (!enabled.load(std::memory_order_acquire)) {
+            if (output.running()) output.stop();
+            decoder.close();
+            openedPath.clear();
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            continue;
+        }
+
+        if (!output.running()) {
+            auto now = std::chrono::steady_clock::now();
+            if (now < retryAt) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+                continue;
+            }
+            if (!output.start()) {
+                geode::log::error("Streamlabs audio output could not start: {}",
+                    std::string(output.error().begin(), output.error().end()));
+                retryAt = now + std::chrono::seconds(3);
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+                continue;
+            }
+            geode::log::info("Streamlabs audio output connected to the Windows default Multimedia device");
+        }
+
+        Snapshot s;
+        {
+            std::lock_guard lock(snapshotMutex);
+            s = latest;
+        }
+
+        // Channel 0 is Geometry Dash's primary level/menu music voice. Other channels and
+        // the effects bus are deliberately not mixed in this first Geode-integrated pass.
+        if (!s.enabled || !s.playing || s.channelID != 0 || s.path.empty()) {
+            decoder.close();
+            openedPath.clear();
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            continue;
+        }
+
+        if (s.path != openedPath) {
+            decoder.close();
+            openedPath = s.path;
+            openedEpoch = 0;
+            if (!decoder.open(openedPath)) {
+                geode::log::error("Streamlabs could not open replacement song: {}", decoder.error);
+                std::this_thread::sleep_for(std::chrono::milliseconds(100));
+                continue;
+            }
+        }
+
+        auto const nowNs = separate_song::monotonicNowNs();
+        double elapsed = s.timestamp && nowNs >= s.timestamp ?
+            double(nowNs - s.timestamp) / 1e9 : 0.;
+        double const rate = std::clamp(std::isfinite(s.rate) ? s.rate : 1., .25, 4.);
+        double target = std::max(0., s.position + elapsed * rate - s.offset);
+        if (openedEpoch != s.epoch || !std::isfinite(decoder.position) ||
+            std::abs(decoder.position - target) > .12) {
+            if (!decoder.seek(target)) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                continue;
+            }
+            openedEpoch = s.epoch;
+        }
+
+        if (!decoder.hasAudioAt(target)) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            continue;
+        }
+
+        decoder.render(pcm.data(), 480, rate);
+        for (size_t i = 0; i < 480; ++i) {
+            uint64_t const frameNs = uint64_t(elapsed * 1e9) + uint64_t(i) * 1000000000ull / 48000;
+            float const gain = std::clamp(s.musicVolume * fadeAt(s, frameNs), 0.f, 4.f);
+            pcm[i * 2] *= gain;
+            pcm[i * 2 + 1] *= gain;
+        }
+        if (!output.write(pcm.data(), 480))
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+
+    output.stop();
+    decoder.close();
+}
+} // namespace
+
+void start() {
+    if (worker.joinable()) return;
+    stopping.store(false, std::memory_order_release);
+    worker = std::thread(run);
+}
+
+void shutdown() {
+    stopping.store(true, std::memory_order_release);
+    if (worker.joinable()) worker.join();
+}
+
+void setEnabled(bool value) {
+    enabled.store(value, std::memory_order_release);
+}
+
+void publish(Snapshot const& snapshot) {
+    std::lock_guard lock(snapshotMutex);
+    latest = snapshot;
+}
+} // namespace separate_song::streamlabs_output
+#endif
