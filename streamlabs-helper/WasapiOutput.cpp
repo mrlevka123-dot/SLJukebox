@@ -24,18 +24,9 @@ constexpr UINT32 sampleRate = 48000;
 constexpr UINT32 channels = 2;
 constexpr std::size_t queueFrames = sampleRate * 2;
 
-bool isFloatStereo48k(WAVEFORMATEX const* format) {
-    if (!format || format->nSamplesPerSec != sampleRate || format->nChannels != channels ||
-        format->wBitsPerSample != 32 || format->nBlockAlign != channels * sizeof(float))
-        return false;
-    if (format->wFormatTag == WAVE_FORMAT_IEEE_FLOAT) return true;
-    if (format->wFormatTag != WAVE_FORMAT_EXTENSIBLE ||
-        format->cbSize < sizeof(WAVEFORMATEXTENSIBLE) - sizeof(WAVEFORMATEX))
-        return false;
-    auto const* extended = reinterpret_cast<WAVEFORMATEXTENSIBLE const*>(format);
-    return extended->SubFormat == KSDATAFORMAT_SUBTYPE_IEEE_FLOAT &&
-        extended->Samples.wValidBitsPerSample == 32;
-}
+// The playback core always supplies 48 kHz stereo float. In shared mode the
+// Windows audio engine can convert this format to the endpoint's native mix
+// format when AUTOCONVERTPCM and SRC_DEFAULT_QUALITY are requested.
 
 std::wstring hrMessage(wchar_t const* action, HRESULT hr) {
     wchar_t buffer[160]{};
@@ -182,15 +173,17 @@ bool WasapiOutput::start(std::wstring const& endpointId) {
         return false;
     }
 
-    WAVEFORMATEX* format = nullptr;
-    hr = m_impl->client->GetMixFormat(&format);
-    if (FAILED(hr) || !isFloatStereo48k(format)) {
-        if (format) CoTaskMemFree(format);
-        m_impl->lastError = L"Selected endpoint must use a 48 kHz, stereo, 32-bit float mix format.";
-        m_impl->client.Reset();
-        if (uninitializeCom) CoUninitialize();
-        return false;
-    }
+    // Request the decoder's canonical format and let the Windows shared-mode
+    // audio engine resample / convert to the selected device's actual mix format.
+    // This supports common 44.1 kHz, 48 kHz, 16/24-bit and multichannel devices.
+    WAVEFORMATEX format{};
+    format.wFormatTag = WAVE_FORMAT_IEEE_FLOAT;
+    format.nChannels = channels;
+    format.nSamplesPerSec = sampleRate;
+    format.wBitsPerSample = 32;
+    format.nBlockAlign = channels * sizeof(float);
+    format.nAvgBytesPerSec = format.nSamplesPerSec * format.nBlockAlign;
+    format.cbSize = 0;
 
     m_impl->event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     if (!m_impl->event) {
@@ -202,9 +195,10 @@ bool WasapiOutput::start(std::wstring const& endpointId) {
     }
 
     constexpr REFERENCE_TIME duration = 1000000; // 100 ms
+    constexpr DWORD streamFlags = AUDCLNT_STREAMFLAGS_EVENTCALLBACK |
+        AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
     hr = m_impl->client->Initialize(AUDCLNT_SHAREMODE_SHARED,
-        AUDCLNT_STREAMFLAGS_EVENTCALLBACK, duration, 0, format, nullptr);
-    CoTaskMemFree(format);
+        streamFlags, duration, 0, &format, nullptr);
     if (SUCCEEDED(hr)) hr = m_impl->client->SetEventHandle(m_impl->event);
     if (SUCCEEDED(hr))
         hr = m_impl->client->GetService(IID_PPV_ARGS(&m_impl->render));
