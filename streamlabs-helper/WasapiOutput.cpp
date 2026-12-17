@@ -158,7 +158,11 @@ bool WasapiOutput::start(std::wstring const& endpointId) {
 
     HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     bool const uninitializeCom = SUCCEEDED(hr);
-    if (FAILED(hr) && hr != RPC_E_CHANGED_MODE) {
+    if (hr == RPC_E_CHANGED_MODE) {
+        m_impl->lastError = L"WasapiOutput::start must be called from a multithreaded COM apartment.";
+        return false;
+    }
+    if (FAILED(hr)) {
         m_impl->lastError = hrMessage(L"CoInitializeEx", hr);
         return false;
     }
