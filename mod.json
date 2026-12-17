@@ -6,7 +6,7 @@
   },
   "id": "local.separate_song",
   "name": "SL Jukebox",
-  "version": "v1.3.2",
+  "version": "v1.3.3",
   "developers": [
     "Navinor",
     "babbur"
@@ -57,6 +57,12 @@
       "name": "Streamlabs audio output",
       "description": "Send replacement music to a separate Windows playback device. In Streamlabs, capture the matching recording device (for VB-CABLE, CABLE Output).",
       "default": false
+    },
+    "streamlabs-output-device": {
+      "type": "string",
+      "name": "Streamlabs output device",
+      "description": "Exact Windows playback device name for replacement music (for example, CABLE Input). Leave empty to use the default Multimedia playback device.",
+      "default": ""
     }
   },
   "tags": [
