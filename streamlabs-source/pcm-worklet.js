@@ -55,6 +55,11 @@ class StreamlabsJukeboxPCM extends AudioWorkletProcessor {
         this.offset = 0;
       }
     }
+
+    // If playback runs out of buffered PCM, return to prebuffer mode before
+    // resuming. This prevents the next arriving packet from playing with no
+    // safety margin after a brief WebSocket/CPU stall.
+    if (this.blocks.length === 0) this.started = false;
     return true;
   }
 }
