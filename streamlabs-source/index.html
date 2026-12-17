@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Streamlabs Jukebox Audio</title>
+  <style>
+    :root { color-scheme: dark; font: 14px/1.4 system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: transparent; color: #fff; }
+    #status {
+      position: fixed; left: 12px; bottom: 12px; padding: 7px 10px;
+      border-radius: 6px; background: rgba(0,0,0,.68);
+      color: #ddd; font-size: 12px; letter-spacing: .01em;
+    }
+    #status[data-state="connected"] { color: #a7f3c0; }
+    #status[data-state="error"] { color: #ffb4a9; }
+  </style>
+</head>
+<body>
+  <div id="status" data-state="connecting">Connecting to local audio bridge…</div>
+  <script>
+    (() => {
+      const status = document.getElementById("status");
+      const setStatus = (state, message) => {
+        status.dataset.state = state;
+        status.textContent = message;
+      };
+      let socket;
+      let context;
+      let player;
+      let retry = 500;
+      let stopped = false;
+
+      async function startAudio() {
+        if (context) return;
+        context = new AudioContext({ sampleRate: 48000, latencyHint: "interactive" });
+        await context.audioWorklet.addModule("/pcm-worklet.js");
+        player = new AudioWorkletNode(context, "sl-jukebox-pcm", {
+          numberOfInputs: 0,
+          numberOfOutputs: 1,
+          outputChannelCount: [2]
+        });
+        player.connect(context.destination);
+        await context.resume();
+      }
+
+      function connect() {
+        if (stopped) return;
+        const url = new URL("/audio", location.href);
+        url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+        setStatus("connecting", "Connecting to local audio bridge…");
+        socket = new WebSocket(url);
+        socket.binaryType = "arraybuffer";
+
+        socket.onopen = async () => {
+          retry = 500;
+          try {
+            await startAudio();
+            setStatus("connected", "Connected — waiting for Geometry Dash audio");
+          } catch (error) {
+            setStatus("error", "Audio output could not start");
+            console.error("Streamlabs Jukebox audio:", error);
+          }
+        };
+        socket.onmessage = event => {
+          if (typeof event.data === "string") {
+            try {
+              const message = JSON.parse(event.data);
+              if (message.type === "status") {
+                setStatus(message.connected ? "connected" : "connecting",
+                  message.message || (message.connected ? "Connected" : "Waiting for Geometry Dash"));
+              }
+            } catch (_) {}
+            return;
+          }
+          if (player && event.data instanceof ArrayBuffer) {
+            // One binary message is one 10 ms block: 480 stereo float32 frames at 48 kHz.
+            if (event.data.byteLength === 480 * 2 * 4)
+              player.port.postMessage(event.data, [event.data]);
+          }
+        };
+        socket.onerror = () => setStatus("error", "Audio bridge connection failed");
+        socket.onclose = () => {
+          if (stopped) return;
+          setStatus("connecting", "Audio bridge disconnected — reconnecting…");
+          setTimeout(connect, retry);
+          retry = Math.min(retry * 2, 8000);
+        };
+      }
+
+      window.addEventListener("beforeunload", () => {
+        stopped = true;
+        if (socket) socket.close();
+        if (context) context.close();
+      });
+      connect();
+    })();
+  </script>
+</body>
+</html>
