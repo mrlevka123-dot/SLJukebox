@@ -102,3 +102,34 @@ A first standalone Geode sender has now been added on this branch:
 2. Install the generated Geode package without Fleeym's Jukebox and confirm the mod loads.
 3. Test the two FMOD streams against a receiver and verify music/effects remain separate.
 4. Implement a Streamlabs Desktop-compatible receiver, likely as a local companion plus a Streamlabs browser source if the native libobs plugin route is not supported.
+
+
+## Current branch state (verified after the earlier investigation notes)
+
+The earlier sections above describe intermediate states and are superseded by this current code inspection:
+
+- `mod.json` no longer declares `fleym.nongd` or `geode.node-ids`.
+- The root `CMakeLists.txt` builds only `src/CaptureOnly.cpp`, `src/Bridge.cpp`, and `src/AudioTap.cpp`. It does not compile the old `src/JukeboxLink.cpp` or the old song-selection `src/main.cpp`.
+- `src/CaptureOnly.cpp` publishes a minimal global session/clock packet every 100 ms. It reads only the mod's own enable setting.
+- `src/AudioTap.cpp` installs two authenticated FMOD taps: stream 0 on the global effects channel and stream 1 on the background-music channel.
+- `obs-plugin/separate-song.cpp` accepts both streams, keeps separate packet queues, and mixes the direct music stream into the live output. The old file-decoder path remains as a temporary fallback.
+- This is a standalone Geode capture-mod prototype in source, but it has not yet been confirmed by a successful build and in-game test.
+
+### New Streamlabs browser-source prototype
+
+Added `streamlabs-app/manifest.json`, `streamlabs-app/index.html`, and `streamlabs-app/README.md`.
+
+- The manifest declares a Streamlabs Platform browser source.
+- The page connects to `ws://127.0.0.1:39023/audio` and uses Web Audio to play interleaved stereo Float32 blocks.
+- The local WebSocket companion is **not implemented yet**. The browser source therefore shows a waiting/error status and will not produce audio until that bridge exists.
+- The page expects a 16-byte `GDAUD1\0\0` header followed by little-endian sample-rate/frame-count fields and stereo Float32 samples. The companion must bind only to loopback and validate the Geode link-key authentication before forwarding audio.
+
+### Immediate remaining work
+
+1. Implement and test the Windows UDP-to-WebSocket companion, including link-key verification, stream separation, packet ordering, and clean reconnects.
+2. Build the Geode capture mod and native receiver in CI; fix any compile/test failures before asking for in-game testing.
+3. Confirm whether the native receiver can be loaded by Streamlabs Desktop 1.22.6. The browser-source path is the fallback integration and still needs the companion.
+4. Replace the old OBS-only installer/workflow. The current `scripts/build-windows.ps1`, `.github/workflows/native.yml`, and Windows installer still package/install an OBS module and contain obsolete Fleeym Jukebox installation checks. They are not a Streamlabs installer yet.
+5. Test the capture mod and Streamlabs source together in Geometry Dash.
+
+The Streamlabs browser source is a scaffold, not a finished integration. No release binary is being claimed.
