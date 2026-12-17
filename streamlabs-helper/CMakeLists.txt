@@ -27,3 +27,17 @@ target_include_directories(sljukebox_decoder PUBLIC
 )
 target_compile_definitions(sljukebox_decoder PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_link_libraries(sljukebox_decoder PRIVATE mfplat mfreadwrite mfuuid ole32)
+
+
+# Compile the same authenticated packet/key and clock code used by the OBS receiver, without OBS.
+add_executable(sljukebox_protocol_smoke ProtocolSmoke.cpp)
+target_compile_features(sljukebox_protocol_smoke PRIVATE cxx_std_20)
+target_compile_definitions(sljukebox_protocol_smoke PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_include_directories(sljukebox_protocol_smoke PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src
+    ${CMAKE_CURRENT_SOURCE_DIR}/../obs-plugin
+)
+target_link_libraries(sljukebox_protocol_smoke PRIVATE ole32 shell32 ws2_32)
+
+enable_testing()
+add_test(NAME sljukebox_protocol_smoke COMMAND sljukebox_protocol_smoke)
