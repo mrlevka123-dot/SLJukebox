@@ -33,16 +33,20 @@
       let stopped = false;
 
       async function startAudio() {
-        if (context) return;
-        context = new AudioContext({ sampleRate: 48000, latencyHint: "interactive" });
-        await context.audioWorklet.addModule("/pcm-worklet.js");
-        player = new AudioWorkletNode(context, "sl-jukebox-pcm", {
-          numberOfInputs: 0,
-          numberOfOutputs: 1,
-          outputChannelCount: [2]
-        });
-        player.connect(context.destination);
-        await context.resume();
+        if (!context)
+          context = new AudioContext({ sampleRate: 48000, latencyHint: "interactive" });
+        if (!player) {
+          await context.audioWorklet.addModule("/pcm-worklet.js");
+          player = new AudioWorkletNode(context, "sl-jukebox-pcm", {
+            numberOfInputs: 0,
+            numberOfOutputs: 1,
+            outputChannelCount: [2]
+          });
+          player.connect(context.destination);
+        }
+        if (context.sampleRate !== 48000)
+          throw new Error("The browser audio device must run at 48 kHz");
+        if (context.state === "suspended") await context.resume();
       }
 
       function connect() {
