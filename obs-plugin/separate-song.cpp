@@ -696,6 +696,15 @@ public:
             window.push_back(next->packet);
     }
 
+    bool capturedMusicCurrent(uint64_t start) {
+        std::lock_guard lock(mutex);
+        uint64_t const end = start + uint64_t(blockFrames) * 1000000000ULL / blockRate;
+        return std::any_of(capturedMusic.begin(), capturedMusic.end(), [&](EffectsPacket const& p) {
+            uint64_t const packetEnd = p.timestamp + uint64_t(p.frames) * 1000000000ULL / p.sampleRate;
+            return p.timestamp < end && packetEnd > start;
+        });
+    }
+
     // A packet runs until the next packet in sequence, its last sample blending into that packet's
     // first, so seams sound like any other pair of samples and sub-sample gaps from the tap vanish.
     void mixEffects(float* output, size_t frames, uint64_t start, float gain, unsigned stream = 0) {
@@ -1384,10 +1393,15 @@ struct SongSource {
         }
         AudioBlock audio{}, effects{};
         auto const generation = outputGeneration.load();
-        // Only the QA miss counters read whether each block arrived; a missing one is silence.
-        [[maybe_unused]] bool const hasMusic = musicBlocks.take(timestamp, generation, audio);
+        // Prefer direct FMOD background-music capture when it covers this block. The file decoder
+        // remains a temporary fallback while the standalone mod is developed.
+        bool const directMusic = linkReceiver->capturedMusicCurrent(timestamp);
+        [[maybe_unused]] bool const hasMusic =
+            directMusic ? true : musicBlocks.take(timestamp, generation, audio);
         [[maybe_unused]] bool const hasEffects = effectsBlocks.take(timestamp, generation, effects);
         if (!nowActive) return {};
+        if (directMusic)
+            linkReceiver->mixEffects(audio.data(), blockFrames, timestamp, 1.f, 1);
         // Effects without SFX stages are cheap to mix here, keeping the full margin for late
         // packets. The newest packets decide: a stage added since leaves that block silent.
         linkReceiver->playbackWindow(timestamp, timestamp + blockNs, -1, outputWindow);
