@@ -1,32 +1,45 @@
-# Local audio bridge (prototype)
+# Streamlabs Desktop audio bridge
 
-This Windows helper forwards authenticated Geometry Dash audio packets to the Streamlabs browser source. It is a prototype and is not yet packaged as a standalone installer.
+The supported development path is the .NET 8 companion in this folder. It receives authenticated audio from the standalone Geometry Dash Geode capture mod, aligns the music and effects streams using the mod's clock-sync packets, mixes them into 48 kHz stereo PCM, and serves the result to a normal Streamlabs Desktop Browser Source.
 
 ## Requirements
 
-- Windows 10 or 11
-- Python 3.10 or newer
-- The standalone Geometry Dash capture mod built from this branch
-- Streamlabs Desktop with the local Geometry Dash Audio browser source loaded
+- Windows 10 or 11 (x64)
+- .NET 8 SDK
+- Geometry Dash with this branch's standalone Geode capture mod installed and enabled
+- Streamlabs Desktop
 
-## Start
+## Run from the repository
 
-1. Install Python 3 if it is not already installed.
-2. Double-click `start.bat`. It installs the pinned WebSocket dependency and starts the bridge.
-3. Keep the console window open while streaming.
-4. In the Streamlabs Geometry Dash Audio source, click **Enable audio** once.
-5. Start Geometry Dash. The bridge should report accepted audio blocks.
+From the repository root:
 
-The helper reads the per-user key created by the Geode mod from:
+```powershell
+dotnet run --project streamlabs-bridge/StreamlabsBridge.csproj
+```
 
-`%LOCALAPPDATA%\OBS Jukebox\link-key`
+Keep the console window open while streaming. The companion listens only on loopback:
+- HTTP/browser page: `http://127.0.0.1:39023/`
+- WebSocket audio: `ws://127.0.0.1:39023/audio`
+- Geometry Dash UDP: `127.0.0.1:39022`
 
-It binds both UDP and WebSocket listeners to `127.0.0.1` only. It accepts authenticated GDSFX3 stream 0 (sound effects) and stream 1 (background music), and sends stereo Float32 PCM blocks to the browser source.
+In Streamlabs Desktop, add a **Browser Source** and set its URL to `http://127.0.0.1:39023/`. Set its dimensions to fit your scene; the page is transparent. To show diagnostic status, append `?debug=1` to the URL.
 
-## Security and limitations
+## Audio and security
 
-- The helper checks the sender address, packet structure, stream ID, sample rate, sequence, session ID and HMAC-SHA256 tag before relaying.
-- It never listens on the LAN or internet.
-- This is a local development helper, not an installer. It currently needs Python and an internet connection the first time to install its pinned dependency.
-- It forwards audio blocks in arrival order. A later iteration should use packet timestamps to align the independent music and effects streams more precisely.
-- The link-key path and packet format must stay in sync with `src/LinkKey.hpp` and `src/LinkPacket.hpp`.
+- Authenticates the mod's song, clock-sync, and audio packets with the per-user HMAC-SHA256 link key.
+- Keeps the UDP listener and HTTP/WebSocket server bound to `127.0.0.1`; it is not exposed to the LAN.
+- Uses clock probes to translate the game's monotonic timestamps to the companion's clock.
+- Mixes the independent music and sound-effects buses on a shared 48 kHz timeline.
+- Sends 10 ms stereo float32 PCM blocks to an AudioWorklet in the browser source.
+- The browser source prebuffers audio and bounds its queue to limit latency.
+
+The key is created by the Geode mod at `%LOCALAPPDATA%\OBS Jukebox\link-key`. The folder name is retained for compatibility with the capture mod.
+
+## Build
+
+```powershell
+dotnet build streamlabs-bridge/StreamlabsBridge.csproj -c Release
+dotnet publish streamlabs-bridge/StreamlabsBridge.csproj -c Release -r win-x64 --self-contained true
+```
+
+This is still a development build. It has not yet been verified in a live Streamlabs Desktop / Geometry Dash session, and no signed installer is available yet.
