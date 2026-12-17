@@ -5,13 +5,13 @@
     "mac": "2.2091"
   },
   "id": "local.separate_song",
-  "name": "OBS Jukebox",
+  "name": "SL Jukebox",
   "version": "v1.3.1",
   "developers": [
     "Navinor",
     "babbur"
   ],
-  "description": "Play a different song on your OBS stream than in game, with the OBS Jukebox plugin.",
+  "description": "Send Geometry Dash replacement music to a separate Windows audio output for Streamlabs Desktop. The existing OBS integration remains available.",
   "links": {
     "source": "https://github.com/navinor/OBSJukebox"
   },
