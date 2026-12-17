@@ -41,3 +41,11 @@ target_link_libraries(sljukebox_protocol_smoke PRIVATE ole32 shell32 ws2_32)
 
 enable_testing()
 add_test(NAME sljukebox_protocol_smoke COMMAND sljukebox_protocol_smoke)
+
+# Small Windows-only routing test: decode a local file and send it to the default
+# Multimedia render endpoint. This validates the WASAPI -> virtual-cable path only;
+# it is not the Geometry Dash packet receiver.
+add_executable(sljukebox_audio_test AudioFileTest.cpp)
+target_compile_features(sljukebox_audio_test PRIVATE cxx_std_20)
+target_compile_definitions(sljukebox_audio_test PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_link_libraries(sljukebox_audio_test PRIVATE sljukebox_wasapi sljukebox_decoder ole32)
