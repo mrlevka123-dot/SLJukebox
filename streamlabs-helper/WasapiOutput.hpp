@@ -25,7 +25,8 @@ public:
     bool start(std::wstring const& endpointId = {});
     void stop();
 
-    // Enqueues frames. Returns false if output is stopped or the bounded queue is full.
+    // Enqueues frames from one playback-producer thread. Returns false if output is stopped or the bounded queue is full.
+    // The SPSC queue keeps the WASAPI render thread free of mutex waits.
     // Samples are copied; the caller retains ownership of its buffer.
     bool write(float const* interleavedStereo, std::size_t frames);
 
