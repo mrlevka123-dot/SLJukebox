@@ -15,6 +15,7 @@
 #include <cstring>
 #include <thread>
 #include <vector>
+#include <cwchar>
 
 template <class T> using ComPtr = SljComPtr<T>;
 
@@ -129,7 +130,7 @@ struct WasapiOutput::Impl {
 WasapiOutput::WasapiOutput() : m_impl(std::make_unique<Impl>()) {}
 WasapiOutput::~WasapiOutput() = default;
 
-bool WasapiOutput::start(std::wstring const& endpointId) {
+bool WasapiOutput::start(std::wstring const& endpointName) {
     stop();
     m_impl->lastError.clear();
 
@@ -154,13 +155,37 @@ bool WasapiOutput::start(std::wstring const& endpointId) {
     }
 
     ComPtr<IMMDevice> device;
-    if (endpointId.empty()) {
+    if (endpointName.empty()) {
         hr = enumerator->GetDefaultAudioEndpoint(eRender, eMultimedia, &device);
     } else {
-        hr = enumerator->GetDevice(endpointId.c_str(), &device);
+        // Match the friendly Windows playback-device name, e.g. "CABLE Input".
+        ComPtr<IMMDeviceCollection> devices;
+        hr = enumerator->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &devices);
+        UINT count = 0;
+        if (SUCCEEDED(hr)) hr = devices->GetCount(&count);
+        bool found = false;
+        for (UINT i = 0; SUCCEEDED(hr) && i < count && !found; ++i) {
+            ComPtr<IMMDevice> candidate;
+            if (FAILED(devices->Item(i, &candidate))) continue;
+            ComPtr<IPropertyStore> properties;
+            if (FAILED(candidate->OpenPropertyStore(STGM_READ, &properties))) continue;
+            PROPVARIANT name;
+            PropVariantInit(&name);
+            HRESULT nameResult = properties->GetValue(PKEY_Device_FriendlyName, &name);
+            if (SUCCEEDED(nameResult) && name.vt == VT_LPWSTR && name.pwszVal &&
+                CompareStringOrdinal(name.pwszVal, -1, endpointName.c_str(), -1, TRUE) == CSTR_EQUAL) {
+                device = candidate;
+                found = true;
+            }
+            PropVariantClear(&name);
+        }
+        if (SUCCEEDED(hr) && !found) hr = enumerator->GetDevice(endpointName.c_str(), &device);
+        else if (SUCCEEDED(hr) && found) hr = S_OK;
     }
     if (FAILED(hr)) {
-        m_impl->lastError = hrMessage(L"Select render endpoint", hr);
+        m_impl->lastError = endpointName.empty() ?
+            hrMessage(L"Select default render endpoint", hr) :
+            L"Could not find that active Windows playback device. Enter its exact name, e.g. CABLE Input.";
         if (uninitializeCom) CoUninitialize();
         return false;
     }
