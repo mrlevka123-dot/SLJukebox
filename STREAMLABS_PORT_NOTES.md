@@ -43,3 +43,23 @@ This file tracks the Streamlabs Desktop compatibility work on the `streamlabs-de
 - There is a promising starting point for an independent design: `AudioTap.cpp` contains a QA-only reference tap that can attach to `m_backgroundMusicChannel` (stream 1). This suggests testing a second live FMOD DSP tap for the normal background-music bus, while retaining the existing global-channel tap for effects. It is not yet proven that this group contains all desired music or behaves correctly across menus, levels, pause/resume, and GD versions.
 - Proposed independent capture prototype: remove the Fleeym-specific song-selection/file-decoding path from the Geode mod; add a production music-bus DSP capture; send music and effects as distinct authenticated streams; have the Streamlabs receiver expose them as separate controllable audio sources. Keep the existing Geode/Node IDs requirements only if the independent capture mod still needs them; verify this rather than assuming.
 - No implementation or build has been made for this prototype yet. The above is source-code inspection and an architectural hypothesis that needs a minimal proof-of-concept and in-game testing.
+
+
+## Follow-up: receiver constraints for direct music capture (2026-12-17)
+
+A closer read of the native receiver shows why promoting the QA tap alone would not produce a working build:
+
+- The FMOD tap already assigns stream ID 1 to the background-music channel, and packets use the same authenticated GDSFX3 format as the effects stream.
+- In non-QA builds, `parseEffectsPacket()` explicitly rejects stream 1. In QA builds, `handleEffects()` writes stream 1 to a reference file for analysis instead of sending it to the live audio output.
+- The live source has a dedicated effects queue/mixer and a separate music decoder pipeline. The captured background-music stream therefore needs to be integrated into the source's live audio scheduling/mixing path; merely enabling stream 1 would still be silent.
+- The receiver adopts a Geometry Dash session and synchronizes its clock from authenticated GDSONG1 metadata packets. Removing the Fleeym song-file integration must preserve a small independent session/clock metadata path, or replace it with a new capture-only handshake.
+
+### Revised implementation order
+
+1. Make the Geode mod publish a minimal capture-only session/clock packet without reading Fleeym's manifest, save directory, or song files.
+2. Promote the background-music FMOD tap to a normal authenticated stream and make tap installation/reinstallation robust if either FMOD channel group changes.
+3. Add a separate live music-capture queue to the receiver and mix it into the scheduled audio output, while keeping SFX in its existing queue.
+4. Only then remove the Fleeym Jukebox dependency and its UI/file-selection integration from the Geode mod.
+5. Build and test in Geometry Dash before starting the Streamlabs Desktop adapter.
+
+No source code has been changed for this follow-up yet. This is a more precise implementation plan based on tracing the actual receiver path; it avoids committing a capture tap that the release receiver would reject or discard.
