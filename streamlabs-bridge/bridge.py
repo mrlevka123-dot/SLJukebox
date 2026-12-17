@@ -132,19 +132,22 @@ class AudioRelay(asyncio.DatagramProtocol):
         packet = OUTPUT_HEADER.pack(OUTPUT_MAGIC, rate, frames) + samples
         self.accepted += 1
         for client in tuple(self.clients):
-            try:
-                client.send(packet)
-            except Exception:
-                pass
+            asyncio.create_task(self._send(client, packet))
         now = time.monotonic()
         if now - self.last_status >= 5:
             self.last_status = now
             print(f"Relaying audio: {self.accepted} blocks accepted, {self.rejected} rejected, {len(self.clients)} browser source(s)")
 
+    async def _send(self, client, payload):
+        try:
+            await client.send(payload)
+        except Exception:
+            self.clients.discard(client)
+
     def _broadcast_status(self, message: str):
         payload = json.dumps({"type": "status", "message": message})
         for client in tuple(self.clients):
-            asyncio.create_task(client.send(payload))
+            asyncio.create_task(self._send(client, payload))
 
 
 async def main():
@@ -155,6 +158,10 @@ async def main():
     async def browser_connected(websocket):
         # websockets binds only to loopback; reject any non-local peer defensively.
         peer = websocket.remote_address
+        request = getattr(websocket, "request", None)
+        if request is not None and request.path != "/audio":
+            await websocket.close(code=1008, reason="Use the /audio endpoint")
+            return
         if not peer or peer[0] not in ("127.0.0.1", "::1"):
             await websocket.close(code=1008, reason="Loopback clients only")
             return
