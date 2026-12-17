@@ -1,4 +1,5 @@
 #include "StreamlabsOutput.hpp"
+#include "MonotonicClock.hpp"
 #ifdef _WIN32
 #include "WasapiOutput.hpp"
 #include "../obs-plugin/Decoder.hpp"
