@@ -1,3 +1,4 @@
+# Retry trigger: refresh the standalone Windows Geode build.
 name: Streamlabs Geometry Dash mod
 
 on:
