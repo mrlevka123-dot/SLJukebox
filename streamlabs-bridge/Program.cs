@@ -11,13 +11,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Hosting;
 
-const int UdpPort = 39022;
-const int HttpPort = 39023;
-const int FramesPerBlock = 480;
-const int SampleRate = 48000;
-const long BlockNs = 10_000_000;
-const long BufferNs = 40_000_000;
-
 using var stop = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => {
     e.Cancel = true;
@@ -40,11 +33,21 @@ sealed class TimerResolution : IDisposable {
 }
 
 sealed class AudioPacket {
+    public required int Stream { get; init; }
     public required long Timestamp { get; init; }
     public required uint Sequence { get; init; }
     public required uint SampleRate { get; init; }
     public required int Frames { get; init; }
     public required float[] Samples { get; init; }
+
+    public AudioPacket WithTimestamp(long timestamp) => new() {
+        Stream = Stream,
+        Timestamp = timestamp,
+        Sequence = Sequence,
+        SampleRate = SampleRate,
+        Frames = Frames,
+        Samples = Samples
+    };
 }
 
 sealed class AudioClient(WebSocket socket) {
@@ -53,6 +56,15 @@ sealed class AudioClient(WebSocket socket) {
 }
 
 sealed class LocalBridge {
+    private const int UdpPort = 39022;
+    private const int HttpPort = 39023;
+    private const int FramesPerBlock = 480;
+    private const int SampleRate = 48000;
+    private const long BlockNs = 10_000_000;
+    private const long BufferNs = 40_000_000;
+    private static readonly IComparer<AudioPacket> PacketComparer =
+        Comparer<AudioPacket>.Create((a, b) => a.Timestamp.CompareTo(b.Timestamp));
+
     private readonly UdpClient udp = new(new IPEndPoint(IPAddress.Loopback, UdpPort));
     private readonly object queueLock = new();
     private readonly List<AudioPacket>[] queues = [new(), new()];
@@ -142,7 +154,7 @@ sealed class LocalBridge {
         context.Response.ContentType = fileName.EndsWith(".js", StringComparison.OrdinalIgnoreCase)
             ? "text/javascript; charset=utf-8"
             : "text/html; charset=utf-8";
-        context.Response.Headers.CacheControl = "no-store";
+        context.Response.Headers["Cache-Control"] = "no-store";
         await context.Response.SendFileAsync(path);
     }
 
@@ -216,7 +228,7 @@ sealed class LocalBridge {
                 var waiting = pending.Dequeue();
                 var translated = waiting.Timestamp;
                 if (clock.Translate(ref translated) && IsCurrent(translated, now))
-                    QueuePacket(waiting withTimestamp(translated));
+                    QueuePacket(waiting.WithTimestamp(translated));
             }
         }
     }
@@ -237,13 +249,14 @@ sealed class LocalBridge {
             !ReadTag(data, data.Length, 44))
             return;
 
-        var samples = new float[frames * 2];
+        var samples = new float[(int)frames * 2];
         for (var i = 0; i < samples.Length; i++) {
             samples[i] = BitConverter.Int32BitsToSingle(ReadI32(data, 60 + i * 4));
             if (!float.IsFinite(samples[i])) return;
         }
 
         var packet = new AudioPacket {
+            Stream = (int)stream,
             Timestamp = (long)timestampRaw,
             Sequence = sequence,
             SampleRate = sampleRate,
@@ -266,7 +279,7 @@ sealed class LocalBridge {
             }
             var translated = packet.Timestamp;
             if (!clock.Translate(ref translated) || !IsCurrent(translated, now)) return;
-            QueuePacket(packet withTimestamp(translated));
+            QueuePacket(packet.WithTimestamp(translated));
         }
 
         lastAudioReceived = now;
@@ -294,7 +307,7 @@ sealed class LocalBridge {
 
     private void QueuePacket(AudioPacket packet) {
         var queue = queues[packetStream(packet)];
-        var index = queue.BinarySearch(packet, AudioPacketComparer.Instance);
+        var index = queue.BinarySearch(packet, PacketComparer);
         if (index < 0) index = ~index;
         if (index == queue.Count || queue[index].Timestamp != packet.Timestamp)
             queue.Insert(index, packet);
@@ -462,11 +475,6 @@ sealed class LocalBridge {
     private static long NowNs() =>
         (long)(Stopwatch.GetTimestamp() * (1_000_000_000.0 / Stopwatch.Frequency));
 
-    private readonly record struct AudioPacketComparer() : IComparer<AudioPacket> {
-        public int Compare(AudioPacket? x, AudioPacket? y) =>
-            (x?.Timestamp ?? 0).CompareTo(y?.Timestamp ?? 0);
-    }
-
     private sealed class LinkClock {
         private long offset, targetOffset, adjustmentAt;
         private long bestRtt = long.MaxValue, bestAt;
@@ -516,11 +524,3 @@ sealed class LocalBridge {
     }
 }
 
-static AudioPacket withTimestamp(this AudioPacket packet, long timestamp) =>
-    new() {
-        Timestamp = timestamp,
-        Sequence = packet.Sequence,
-        SampleRate = packet.SampleRate,
-        Frames = packet.Frames,
-        Samples = packet.Samples
-    };
