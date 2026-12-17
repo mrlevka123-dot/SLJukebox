@@ -15,13 +15,21 @@
     }
     #status[data-state="connected"] { color: #a7f3c0; }
     #status[data-state="error"] { color: #ffb4a9; }
+    #enable-audio {
+      position: fixed; right: 12px; bottom: 12px; border: 0; border-radius: 6px;
+      padding: 8px 11px; color: #111827; background: #e5e7eb; font: 600 12px system-ui, sans-serif;
+      cursor: pointer;
+    }
+    #enable-audio[hidden] { display: none; }
   </style>
 </head>
 <body>
   <div id="status" data-state="connecting">Connecting to local audio bridge…</div>
+  <button id="enable-audio" type="button" hidden>Click to enable audio</button>
   <script>
     (() => {
       const status = document.getElementById("status");
+      const enableButton = document.getElementById("enable-audio");
       const debug = new URLSearchParams(location.search).get("debug") === "1";
       if (!debug) status.style.display = "none";
       const setStatus = (state, message) => {
@@ -49,6 +57,11 @@
         if (context.sampleRate !== 48000)
           throw new Error("The browser audio device must run at 48 kHz");
         if (context.state === "suspended") await context.resume();
+        if (context.state !== "running") {
+          enableButton.hidden = false;
+          throw new Error("Click Enable audio in the Browser Source to allow playback");
+        }
+        enableButton.hidden = true;
       }
 
       function connect() {
@@ -94,6 +107,15 @@
           retry = Math.min(retry * 2, 8000);
         };
       }
+
+      enableButton.addEventListener("click", async () => {
+        try {
+          await startAudio();
+          setStatus("connected", "Audio enabled — waiting for Geometry Dash");
+        } catch (error) {
+          setStatus("error", error.message || "Audio output could not start");
+        }
+      });
 
       window.addEventListener("beforeunload", () => {
         stopped = true;
