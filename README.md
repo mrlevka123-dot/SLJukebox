@@ -1,58 +1,34 @@
-# OBS Jukebox
+# Streamlabs Jukebox (development branch)
 
-Separate GD/Song output for OBS. Also keeps sound effects. No driver/audio cable installation.
+This branch is an experimental standalone Geometry Dash audio-capture prototype.
 
-<img width="1965" height="1344" alt="image" src="https://github.com/user-attachments/assets/55ee1a25-3af0-42bc-b442-13518b669613" />
+## What this branch changes
 
+- Captures Geometry Dash background music directly from its FMOD background-music channel.
+- Captures Geometry Dash sound effects directly from its FMOD global channel.
+- Does not require Fleeym's Jukebox Geode mod or Node IDs.
+- Sends the captured streams over a local loopback connection.
 
-## Installation
+## Important status
 
-1. Go to **Releases** on this repository's GitHub page. If you are GD 2.2081, install [v1.2.5](https://github.com/navinor/OBSJukebox/releases#release-v1.2.5). Otherwise, install the latest version.
-3. Download the setup for your platform (the .exe on Windows, the .zip on macOS).
-4. Run it. On Windows, tick **Install Jukebox 3.9.1** if you don't have Jukebox yet, and **Add GD Sounds to my existing OBS scenes** if you want setup to add the source. Both are off by default.
-5. It will ask you to close OBS and GD if they are running.
-<img width="716" height="643" alt="OBS Jukebox Windows setup" src="docs/images/setup-windows.png" />
+The standalone Geometry Dash capture mod is now separated from Fleeym's Jukebox code. The desktop receiver is **not yet ported to Streamlabs Desktop**; the existing native receiver is still an OBS Studio plugin. The old OBS installer scripts are not a Streamlabs installer and should not be used as one.
 
-6. Install **Node IDs** from Geode's mod list in GD if you don't have it. OBS Jukebox doesn't load without it, and setup doesn't install it.
+This is development code, not a finished Streamlabs release. The Geode build and in-game audio capture still need verification.
 
-Done! Change OBS/Game volume in pause menu. Other options in geode mod menu.
+## Requirements for the capture prototype
 
-If you didn't let setup add it (and always on macOS), add **GD Sounds** in OBS once after installation.
+- Geometry Dash 2.2091
+- Geode 6.1.x
+- Windows x64 or macOS Apple Silicon for the current Geode build targets
 
-<img width="111" height="233" alt="image" src="https://github.com/user-attachments/assets/3af2ad0d-5e2f-489b-814f-e33b7ae55eb9" />
+## Development
 
-## Usage
+The Geode target now compiles only:
 
-In Jukebox, check 'Game' for your in-game audio (not heard in OBS' output) and 'OBS' for the OBS output (not heard in game)
-Toggle between Game/OBS volume control in pause menu.
-<img width="1848" height="285" alt="image" src="https://github.com/user-attachments/assets/11024e80-051b-41e3-87dd-5e31e00a6cb8" />
+- `src/CaptureOnly.cpp` — session/clock heartbeat and FMOD tap scheduling
+- `src/Bridge.cpp` — authenticated local session and clock synchronization
+- `src/AudioTap.cpp` — direct FMOD capture of music and sound effects
 
-Update the mod and the OBS plugin together. This version of each only works with the other, and OBS's source properties say which one to update.
+The old Jukebox-based song selection code remains in the repository as reference material, but is no longer compiled into this standalone capture target.
 
-## Updates
-
-From 1.2.4 on, OBS Jukebox checks for a new version once per launch on Windows and macOS, and installs the mod and the OBS plugin together. Updates install while GD and OBS are closed, and never close OBS. Choose how it asks under **Settings > Updates**. On Linux, download new versions from the releases page.
-
-The OBS plugin also checks github.com each time OBS starts. When the latest release needs a different Geometry Dash version, for example after a GD update, OBS asks once per required GD version whether to open the download page. It doesn't ask if you are streaming or recording when the check finishes.
-
-## Speedhack and pitch shifting
-
-When another mod pitch shifts the game's audio with FMOD's pitch shifter, OBS applies the same shifters in the same order: on each music channel, on the music group and on sound effects. A replacement OBS song follows them too. To hear the game at its normal pitch while OBS stays shifted, set **Pitch shift applies to** to **Just OBS** in the mod's settings. Sound effects then share one shift in OBS, taken from the first shifted effect playing.
-
-This mod utilizes [Stephan M. Bernsee's smbPitchShift algorithm](https://blogs.zynaptiq.com/bernsee/download/), the [same algorithm used by FMOD](https://www.fmod.com/docs/2.04/api/effects-reference.html#pitch-shifter), the audio middleware used in Geometry Dash, to ensure maximum parity.
-
-## Compatibility
-
-Requires Geode 6.1.0 or newer in the 6.x series, Geometry Dash 2.2091, and Jukebox 3.9.x.
-
-Windows x64 and macOS 13+ (Apple Silicon) are (somewhat) supported. Linux support through Proton is experimental.
-
-Run OBS as your normal user, not as administrator. OBS only follows packets signed with a key that the mod writes where only your account can read it. A program already running as you can read that key too, and an OBS running as administrator would then open files for it that only an administrator can read.
-
-## AI-Generated code disclosure
-
-There is code generated by LLMs in this repository. I understand if you do not want to use it for that reason.
-
-Do understand that this is a tool that exists to fix a problem, and not any sort of artistic expression. It was created because someone asked for this tool to exist, and now it does. While some might criticize generated code to be laden with bugs, I have personally playtested this mod for dozens of hours if not more, and I can confidently say that this mod does everything it says it does, with very few (if any at all) errors.
-
-Regardless, do keep this in mind when using it, though I did *actually* try not to make this mod slop. If you believe it is, that's okay.
+See [Streamlabs port notes](STREAMLABS_PORT_NOTES.md) for architecture and current testing status.
