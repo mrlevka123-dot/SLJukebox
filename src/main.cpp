@@ -9,6 +9,9 @@
 #include <Geode/modify/EditLevelLayer.hpp>
 #include <Geode/modify/LevelEditorLayer.hpp>
 #include "Bridge.hpp"
+#ifdef _WIN32
+#include "StreamlabsOutput.hpp"
+#endif
 #include "JukeboxLink.hpp"
 #include "AudioTap.hpp"
 #include "OffsetSetting.hpp"
@@ -39,6 +42,13 @@ static std::string offsetLevel;
 static bool loadingOffset = false;
 static bool enabled = true;
 static bool pitchJustObs = false;
+
+static void publishSnapshot(Snapshot const& snapshot) {
+    bridge().publish(snapshot);
+#ifdef _WIN32
+    streamlabs_output::publish(snapshot);
+#endif
+}
 
 struct MusicVoice {
     Snapshot snapshot;
@@ -410,7 +420,7 @@ static void sendState(std::string const& status, bool playing) {
     state.timestamp = monotonicNowNs();
     state.status = status;
     state.playing = playing;
-    bridge().publish(state);
+    publishSnapshot(state);
 }
 
 static void publish(std::string const& status, bool playing) {
@@ -429,7 +439,7 @@ static void stopVoices() {
     for (auto& [id, voice] : voices) {
         voice.snapshot.markStopped(now, ++nextEpoch);
         voice.snapshot.path.clear();
-        bridge().publish(voice.snapshot);
+        publishSnapshot(voice.snapshot);
     }
     voices.clear();
 }
@@ -544,7 +554,7 @@ static bool sampleChannel(FMODAudioEngine* engine, int id, FMODMusic& music, GJB
     applyObservedStages(out, voice);
     if (previousPath != out.path && !newVoice) out.epoch = ++nextEpoch;
     if (id == 0 || state.song.empty()) state.song = out.song;
-    bridge().publish(out);
+    publishSnapshot(out);
     return true;
 }
 
@@ -552,7 +562,7 @@ static std::map<int, MusicVoice>::iterator endVoice(std::map<int, MusicVoice>::i
     auto& out = it->second.snapshot;
     out.markStopped(now, ++nextEpoch);
     out.path.clear();
-    bridge().publish(out);
+    publishSnapshot(out);
     return voices.erase(it);
 }
 
@@ -616,7 +626,7 @@ static void sampleMusic(PlayLayer* play) {
             jukebox_link::fill(out, playingSongs ? &*playingSongs : nullptr, voice.source);
             applyObservedStages(out, voice);
             if (id == 0 || state.song.empty()) state.song = out.song;
-            bridge().publish(out);
+            publishSnapshot(out);
             ++it;
         }
         else it = endVoice(it, now);
@@ -674,6 +684,13 @@ $on_mod(Loaded) {
     enabled = Mod::get()->getSettingValue<bool>("enabled");
     pitchJustObs = Mod::get()->getSettingValue<std::string>("pitch-shift") == "Just OBS";
     audio_tap::enable(enabled);
+#ifdef _WIN32
+    streamlabs_output::start();
+    streamlabs_output::setEnabled(Mod::get()->getSettingValue<bool>("streamlabs-output"));
+    listenForSettingChanges<bool>("streamlabs-output", [](bool value) {
+        streamlabs_output::setEnabled(value);
+    });
+#endif
     listenForSettingChanges<bool>("enabled", [](bool value) {
         enabled = value;
         audio_tap::enable(value);
@@ -697,7 +714,7 @@ $on_mod(Loaded) {
     settings(state);
     if (!bridge().start()) log::error("OBS Jukebox could not open its OBS link.");
     else log::info("OBS Jukebox native OBS link on loopback port {}", SONG_LINK_PORT);
-    bridge().publish(state);
+    publishSnapshot(state);
 }
 
 class $modify(SeparateSongMusicEvents, FMODAudioEngine) {
