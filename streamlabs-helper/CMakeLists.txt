@@ -13,3 +13,17 @@ target_link_libraries(sljukebox_wasapi PUBLIC ole32 uuid avrt)
 if(MSVC)
   target_compile_options(sljukebox_wasapi PRIVATE /W4 /permissive-)
 endif()
+
+
+# Compile the existing local-song decoder without pulling in the OBS SDK. Keeping this
+# independently buildable is the first extraction seam for the standalone playback core.
+add_library(sljukebox_decoder STATIC
+    ../obs-plugin/Decoder.cpp
+)
+target_compile_features(sljukebox_decoder PUBLIC cxx_std_20)
+target_include_directories(sljukebox_decoder PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/../obs-plugin
+    ${CMAKE_CURRENT_SOURCE_DIR}/../vendor
+)
+target_compile_definitions(sljukebox_decoder PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_link_libraries(sljukebox_decoder PRIVATE mfplat mfreadwrite mfuuid ole32)
