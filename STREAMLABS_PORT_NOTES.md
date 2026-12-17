@@ -87,3 +87,10 @@ Next steps:
 ## Compatibility caution
 
 The old OBS native plugin and installer remain in the repository for the original OBS path. They are not the Streamlabs integration and should not be installed as part of this test. Streamlabs Desktop's native third-party libobs plugin ABI/search path has not been verified; the Browser Source route avoids depending on that assumption.
+
+
+## Playback recovery and CI queue (2026-12-17)
+
+- The AudioWorklet now returns to its 50 ms prebuffer state whenever its PCM queue empties. After a short browser/WebSocket/CPU stall, it waits for fresh buffered audio before resuming instead of immediately playing the first arriving packet and risking repeated tiny dropouts.
+- The Streamlabs bridge workflow now uses a concurrency group with cancellation of superseded runs, to avoid accumulating redundant builds after rapid branch updates.
+- The newest Windows bridge workflow is still queued in GitHub Actions. Its job has not started, so there is no compiler or publish result to report yet.
