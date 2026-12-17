@@ -155,3 +155,26 @@ The companion still needs to:
 2. Adopt the session and perform the existing GDCLK1 clock-sync handshake.
 3. Resample/mix the music and effects streams into 48 kHz stereo 10 ms blocks.
 4. Broadcast those blocks to connected browser sources on `/audio`.
+
+
+## Local audio relay prototype (2026-12-17)
+
+Added `streamlabs-bridge/`:
+
+- `bridge.py` listens for the Geode mod's authenticated GDSFX3 UDP packets on 127.0.0.1:39022.
+- It validates packet size, version, stream ID, sample rate, frame count, session ID, sequence and HMAC-SHA256 using the same per-user link key as the mod.
+- It relays both stream 0 (effects) and stream 1 (background music) to the Streamlabs browser source over WebSocket at 127.0.0.1:39023/audio.
+- It sends the browser source's expected GDAUD1 header and stereo Float32 samples.
+- Both listeners bind to loopback only. The helper is currently a Python prototype; it is not yet a signed standalone Windows executable.
+
+Added packet validation unit tests and a Windows GitHub Actions workflow at `.github/workflows/streamlabs-bridge.yml`. The workflow was queued at the time these notes were updated; no passing result has been confirmed yet.
+
+A code review caught and fixed an important asynchronous-send issue before testing: WebSocket sends are now awaited in scheduled tasks instead of silently creating unused coroutine objects.
+
+### Remaining bridge work
+
+- Wait for and inspect the Windows CI test result; fix any failures.
+- Add a real end-to-end loopback test that sends a signed packet through UDP and confirms a connected WebSocket client receives the expected audio bytes.
+- Package the helper with a supported Python runtime or compile it into a Windows executable.
+- Align the two streams by their monotonic timestamps rather than forwarding in UDP arrival order; the current prototype is functional transport scaffolding, not yet a polished low-latency mixer.
+- Build the Geode mod and perform an in-game test; no user-side test is ready until a working artifact exists.
