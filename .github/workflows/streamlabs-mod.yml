@@ -48,6 +48,6 @@ jobs:
       - uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08
         with:
           name: streamlabs-geometry-dash-mod-windows
-          path: artifacts/windows/local.separate_song.geode
+          path: artifacts/windows/*.geode
           if-no-files-found: error
           retention-days: 14
