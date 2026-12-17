@@ -86,9 +86,9 @@ sealed class LocalBridge {
     private long lastSongReceived;
     private long lastProbe;
     private long lastAudioReceived;
-    private bool connected;
-    private bool audioSeen;
-    private string status = "Waiting for Geometry Dash";
+    private volatile bool connected;
+    private volatile bool audioSeen;
+    private volatile string status = "Waiting for Geometry Dash";
 
     public async Task RunAsync(CancellationToken token) {
         RefreshKey();
@@ -205,7 +205,7 @@ sealed class LocalBridge {
             await SetStatusAsync(true, "Geometry Dash connected — synchronizing audio", token);
         }
 
-        lastSongReceived = now;
+        Interlocked.Exchange(ref lastSongReceived, now);
         connected = true;
         if (now - lastProbe >= 250_000_000)
             await SendProbeAsync(now, token);
@@ -282,7 +282,7 @@ sealed class LocalBridge {
             QueuePacket(packet.WithTimestamp(translated));
         }
 
-        lastAudioReceived = now;
+        Interlocked.Exchange(ref lastAudioReceived, now);
         if (!audioSeen) {
             audioSeen = true;
             _ = SetStatusAsync(true, "Capturing Geometry Dash music and sound effects", CancellationToken.None);
@@ -371,12 +371,12 @@ sealed class LocalBridge {
                 blockStart = now - BufferNs;
                 nextTick = Stopwatch.GetTimestamp();
             }
-            if (connected && now - lastSongReceived > 1_000_000_000) {
+            if (connected && now - Interlocked.Read(ref lastSongReceived) > 1_000_000_000) {
                 connected = false;
                 audioSeen = false;
                 await SetStatusAsync(false, "Waiting for Geometry Dash", token);
             }
-            else if (audioSeen && now - lastAudioReceived > 500_000_000) {
+            else if (audioSeen && now - Interlocked.Read(ref lastAudioReceived) > 500_000_000) {
                 audioSeen = false;
                 await SetStatusAsync(true, "Geometry Dash connected — waiting for audio", token);
             }
