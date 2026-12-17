@@ -684,10 +684,16 @@ $on_mod(Loaded) {
     pitchJustObs = Mod::get()->getSettingValue<std::string>("pitch-shift") == "Just OBS";
     audio_tap::enable(enabled);
 #ifdef _WIN32
+    streamlabs_output::setOutputDevice(
+        Mod::get()->getSettingValue<std::string>("streamlabs-output-device")
+    );
     streamlabs_output::start();
     streamlabs_output::setEnabled(Mod::get()->getSettingValue<bool>("streamlabs-output"));
     listenForSettingChanges<bool>("streamlabs-output", [](bool value) {
         streamlabs_output::setEnabled(value);
+    });
+    listenForSettingChanges<std::string>("streamlabs-output-device", [](std::string value) {
+        streamlabs_output::setOutputDevice(std::move(value));
     });
 #endif
     listenForSettingChanges<bool>("enabled", [](bool value) {
