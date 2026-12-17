@@ -62,7 +62,7 @@ The GitHub Actions workflow `.github/workflows/streamlabs-bridge.yml` performs t
 
 ## Status and remaining work
 
-<badge>Experimental — not release-ready</badge>
+**Experimental — not release-ready**
 
 Implemented in source:
 - Standalone dual-bus FMOD capture mod.
