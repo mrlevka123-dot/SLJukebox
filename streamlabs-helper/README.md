@@ -7,7 +7,7 @@ This directory contains the first Windows-only output component intended for a f
 - `WasapiOutput` sends interleaved 48 kHz stereo IEEE-float PCM to a Windows shared-mode render endpoint.
 - `sljukebox_decoder` compiles the existing local-song decoder (including its Windows Media Foundation fallback) as a separate static library without OBS headers or libraries. It is not yet connected to a packet receiver or playback worker.
 - Pass a Windows MMDevice endpoint ID to `start()` to select a device, or pass an empty ID to use the default Multimedia playback endpoint.
-- `write()` copies frames into a bounded two-second queue. If the queue is full, it returns `false`; callers should not block an audio callback waiting for space.
+- `write()` copies frames into a bounded two-second single-producer/single-consumer queue. The WASAPI render thread consumes it without a mutex; call `write()` from only one playback-producer thread. If the queue is full, it returns `false`.
 - When the queue underruns, the render worker outputs silence.
 - The selected endpoint must currently have a 48 kHz, stereo, 32-bit float mix format. Format conversion and device enumeration are not implemented yet.
 
