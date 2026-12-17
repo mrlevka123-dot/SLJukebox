@@ -215,9 +215,6 @@ static bool parseEffectsPacket(unsigned char const* data, size_t size, EffectsIn
     if (effect.frames < 1 || effect.sampleRate < 8000 || effect.sampleRate > 192000 ||
         effect.stream > 1)
         return false;
-#ifndef OBS_JUKEBOX_QA
-    if (effect.stream != 0) return false;
-#endif
     for (unsigned i = 0; i < effect.frames * 2; ++i)
         if (!std::isfinite(effect.samples[i])) return false;
     return true;
@@ -282,7 +279,7 @@ class Receiver {
     static constexpr size_t voicePacketLimit = 256;
     std::array<std::deque<PlaybackPacket>, SONG_LINK_MAX_CHANNELS + 1> playback;
     static constexpr size_t effectsPacketLimit = 128;
-    std::deque<EffectsPacket> effects, pendingEffects;
+    std::deque<EffectsPacket> effects, capturedMusic, pendingEffects;
     LinkClock clock;
     uint64_t session = 0, lastProbe = 0, lastSongReceived = 0, lastOldModPacket = 0,
              lastNewModPacket = 0, lastUnverifiedPacket = 0, lastLoggedOld = 0, lastLoggedNew = 0,
@@ -337,21 +334,23 @@ class Receiver {
     }
 
     void queueEffects(EffectsPacket const& effect) {
+        auto& queue = effect.stream == 1 ? capturedMusic : effects;
         auto next = std::lower_bound(
-            effects.begin(), effects.end(), effect.timestamp, [](auto const& a, uint64_t t) {
+            queue.begin(), queue.end(), effect.timestamp, [](auto const& a, uint64_t t) {
                 return a.timestamp < t;
             }
         );
-        if (next == effects.end() || next->timestamp != effect.timestamp)
-            effects.insert(next, effect);
-        while (effects.size() > effectsPacketLimit)
-            effects.pop_front();
+        if (next == queue.end() || next->timestamp != effect.timestamp)
+            queue.insert(next, effect);
+        while (queue.size() > effectsPacketLimit)
+            queue.pop_front();
     }
 
     void clearTimeline() {
         for (auto& voice : playback)
             voice.clear();
         effects.clear();
+        capturedMusic.clear();
         state.connected = false;
     }
 
@@ -509,24 +508,12 @@ class Receiver {
         std::lock_guard lock(mutex);
         if (!pinEffectsPort(effect.stream, from.sin_port, now)) return;
         if (!clock.valid()) {
-            if (effect.stream == 0) {
-                pendingEffects.push_back(effect);
-                while (pendingEffects.size() > effectsPacketLimit)
-                    pendingEffects.pop_front();
-            }
+            pendingEffects.push_back(effect);
+            while (pendingEffects.size() > effectsPacketLimit * 2)
+                pendingEffects.pop_front();
             return;
         }
         if (!clock.translate(effect.timestamp) || !effectsCurrent(effect.timestamp, now)) return;
-        if (effect.stream == 1) {
-            if (reference) {
-                std::fill(
-                    std::begin(effect.samples) + effect.frames * 2, std::end(effect.samples), 0.f
-                );
-                std::fwrite(&effect, sizeof(effect), 1, reference);
-                std::fflush(reference);
-            }
-            return;
-        }
         queueEffects(effect);
     }
 
@@ -711,15 +698,16 @@ public:
 
     // A packet runs until the next packet in sequence, its last sample blending into that packet's
     // first, so seams sound like any other pair of samples and sub-sample gaps from the tap vanish.
-    void mixEffects(float* output, size_t frames, uint64_t start, float gain) {
+    void mixEffects(float* output, size_t frames, uint64_t start, float gain, unsigned stream = 0) {
         std::lock_guard lock(mutex);
-        for (auto packet = effects.begin(); packet != effects.end(); ++packet) {
+        auto& queue = stream == 1 ? capturedMusic : effects;
+        for (auto packet = queue.begin(); packet != queue.end(); ++packet) {
             auto const& p = *packet;
             auto after = std::next(packet);
             double duration = double(p.frames) / p.sampleRate;
             // Only join adjacent audio: sequence numbers cannot tell a mixer stall from
             // uninterrupted capture. Two source samples cover tap, clock slew and rounding.
-            EffectsPacket const* next = after != effects.end() && after->sampleRate == p.sampleRate &&
+            EffectsPacket const* next = after != queue.end() && after->sampleRate == p.sampleRate &&
                     after->sequence == p.sequence + 1 && after->timestamp > p.timestamp &&
                     std::abs((double(after->timestamp) - double(p.timestamp)) / 1e9 - duration) <=
                         2.0 / p.sampleRate ?
@@ -744,8 +732,7 @@ public:
                 }
             }
         }
-    }
-};
+    }};
 
 static std::shared_ptr<Receiver> receiver;
 
