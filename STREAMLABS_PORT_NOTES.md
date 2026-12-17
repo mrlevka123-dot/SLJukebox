@@ -94,3 +94,10 @@ The old OBS native plugin and installer remain in the repository for the origina
 - The AudioWorklet now returns to its 50 ms prebuffer state whenever its PCM queue empties. After a short browser/WebSocket/CPU stall, it waits for fresh buffered audio before resuming instead of immediately playing the first arriving packet and risking repeated tiny dropouts.
 - The Streamlabs bridge workflow now uses a concurrency group with cancellation of superseded runs, to avoid accumulating redundant builds after rapid branch updates.
 - The newest Windows bridge workflow is still queued in GitHub Actions. Its job has not started, so there is no compiler or publish result to report yet.
+
+
+## Standalone Geode build (2026-12-17)
+
+- Added `.github/workflows/streamlabs-mod.yml` to build the Windows Geode package independently of the legacy OBS installer workflow.
+- The workflow uses the repository's pinned Geode Docker image and dependency lock, then uploads `local.separate_song.geode` as a 14-day artifact.
+- This separates the key mod-compilation check from OBS-specific packaging. It does not replace installing the artifact and testing it in Geometry Dash.
