@@ -40,14 +40,14 @@
     (() => {
       "use strict";
       const ENDPOINT = "ws://127.0.0.1:39023/audio";
-      const HEADER_BYTES = 16;
+      const HEADER_BYTES = 20;
       const MAGIC = "GDAUD1\0\0";
       const MAX_BUFFER_SECONDS = 0.30;
       const lamp = document.getElementById("lamp");
       const detail = document.getElementById("detail");
       const enableButton = document.getElementById("enable");
       let context = null;
-      let nextTime = 0;
+      const nextTime = [0, 0];
       let socket = null;
       let reconnectTimer = null;
       let enabled = false;
@@ -81,8 +81,10 @@
         if (magic !== MAGIC) return;
         const sampleRate = view.getUint32(8, true);
         const frames = view.getUint32(12, true);
+        const stream = view.getUint32(16, true);
         if (sampleRate < 8000 || sampleRate > 192000 || frames < 1 ||
-            frames > 8192 || data.byteLength !== HEADER_BYTES + frames * 2 * 4) return;
+            frames > 8192 || stream > 1 ||
+            data.byteLength !== HEADER_BYTES + frames * 2 * 4) return;
 
         const samples = new Float32Array(data, HEADER_BYTES, frames * 2);
         const audio = context.createBuffer(2, frames, sampleRate);
@@ -96,14 +98,16 @@
 
         const duration = frames / sampleRate;
         const now = context.currentTime;
-        if (nextTime < now || nextTime - now > MAX_BUFFER_SECONDS) nextTime = now + 0.05;
+        if (nextTime[stream] < now || nextTime[stream] - now > MAX_BUFFER_SECONDS) {
+          nextTime[stream] = now + 0.05;
+        }
         const source = context.createBufferSource();
         source.buffer = audio;
         source.connect(context.destination);
-        source.start(nextTime);
-        nextTime += duration;
+        source.start(nextTime[stream]);
+        nextTime[stream] += duration;
         source.onended = () => source.disconnect();
-        status("Receiving Geometry Dash audio", "connected");
+        status(stream === 1 ? "Receiving Geometry Dash music" : "Receiving Geometry Dash sound effects", "connected");
       }
 
       function connect() {
