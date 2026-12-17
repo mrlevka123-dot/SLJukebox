@@ -178,3 +178,16 @@ A code review caught and fixed an important asynchronous-send issue before testi
 - Package the helper with a supported Python runtime or compile it into a Windows executable.
 - Align the two streams by their monotonic timestamps rather than forwarding in UDP arrival order; the current prototype is functional transport scaffolding, not yet a polished low-latency mixer.
 - Build the Geode mod and perform an in-game test; no user-side test is ready until a working artifact exists.
+
+
+## Independent audio playback correction (2026-12-17)
+
+A review of the capture packet layout confirmed that the Geode mod sends variable-length authenticated GDSFX3 datagrams with a 60-byte header and only the active stereo frames. The relay's UDP packet size and HMAC offsets match that layout.
+
+The first browser relay format did not carry the stream ID, and the page used one shared playback clock. That would serialize effects and music instead of allowing them to overlap. Corrected the browser protocol to a 20-byte header (`GDAUD1\0\0`, sample rate, frame count, stream ID) and gave stream 0 and stream 1 separate Web Audio scheduling timelines.
+
+Also replaced concurrent fire-and-forget WebSocket sends with one ordered writer per browser client and a bounded queue. If a browser cannot keep up, oldest queued packets are discarded to prevent unbounded latency.
+
+Added a unit test verifying that stream ID survives relay framing. Updated both component READMEs. CI runs for the bridge and native builds were still queued at the time of this note; there is no verified green build or live Streamlabs test yet.
+
+Remaining audio quality work: align the independent streams more precisely using their monotonic timestamps and verify drift/latency in a real Geometry Dash session.
