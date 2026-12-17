@@ -32,3 +32,14 @@ This file tracks the Streamlabs Desktop compatibility work on the `streamlabs-de
 - Streamlabs Desktop source repository: https://github.com/streamlabs/desktop
 - Streamlabs Desktop patch notes: https://streamlabs.com/content-hub/post/streamlabs-desktop-patch-notes
 - OBS plugin installation guidance (OBS Studio only; not evidence of Streamlabs Desktop support): https://obsproject.com/kb/plugins-guide
+
+
+## Geometry Dash capture investigation (2026-12-17)
+
+- The original OBS Jukebox Geode mod is **not independent of Fleeym's Jukebox**. Its `mod.json` declares `fleym.nongd >= 3.9.0` and `geode.node-ids >= 1.23.0`; its CMake build vendors Jukebox 3.9.1 headers.
+- The dependency is not only metadata: `src/JukeboxLink.cpp` includes Fleeym Jukebox UI/event headers, reads its save directory and song manifest, and resolves the selected replacement/original song file. The main mod uses that integration to tell the receiver which music file to play.
+- The existing `src/AudioTap.cpp` attaches a custom FMOD DSP to `FMODAudioEngine::m_globalChannel` and sends signed, timestamped stereo sample packets over loopback UDP. This is the sound-effects tap, not a complete capture of normal background music.
+- The main mod's music path is separate: `src/main.cpp` samples Geometry Dash music channels and publishes song/file metadata; the native receiver opens/decodes the selected music file. Therefore, simply removing the Fleeym dependency would break the original music-selection/file-playback path.
+- There is a promising starting point for an independent design: `AudioTap.cpp` contains a QA-only reference tap that can attach to `m_backgroundMusicChannel` (stream 1). This suggests testing a second live FMOD DSP tap for the normal background-music bus, while retaining the existing global-channel tap for effects. It is not yet proven that this group contains all desired music or behaves correctly across menus, levels, pause/resume, and GD versions.
+- Proposed independent capture prototype: remove the Fleeym-specific song-selection/file-decoding path from the Geode mod; add a production music-bus DSP capture; send music and effects as distinct authenticated streams; have the Streamlabs receiver expose them as separate controllable audio sources. Keep the existing Geode/Node IDs requirements only if the independent capture mod still needs them; verify this rather than assuming.
+- No implementation or build has been made for this prototype yet. The above is source-code inspection and an architectural hypothesis that needs a minimal proof-of-concept and in-game testing.
