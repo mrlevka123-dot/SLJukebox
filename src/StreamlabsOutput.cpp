@@ -54,6 +54,17 @@ std::wstring widen(std::string const& value) {
     return result;
 }
 
+std::string narrow(std::wstring const& value) {
+    if (value.empty()) return {};
+    int const size = WideCharToMultiByte(CP_UTF8, 0, value.data(),
+        static_cast<int>(value.size()), nullptr, 0, nullptr, nullptr);
+    if (!size) return {};
+    std::string result(static_cast<size_t>(size), '\\0');
+    WideCharToMultiByte(CP_UTF8, 0, value.data(), static_cast<int>(value.size()),
+        result.data(), size, nullptr, nullptr);
+    return result;
+}
+
 void run() {
     sljukebox::WasapiOutput output;
     Decoder decoder;
@@ -90,7 +101,10 @@ void run() {
                 continue;
             }
             if (!output.start(widen(activeDevice))) {
-                geode::log::error("Streamlabs audio output could not start on '{}': {}", activeDevice.empty() ? "Windows default device" : activeDevice, "check that the playback device exists and is enabled");
+                auto const reason = narrow(output.error());
+                geode::log::error("Streamlabs audio output could not start on '{}': {}",
+                    activeDevice.empty() ? "Windows default device" : activeDevice,
+                    reason.empty() ? "WASAPI returned no error details" : reason);
                 retryAt = now + std::chrono::seconds(3);
                 std::this_thread::sleep_for(std::chrono::milliseconds(50));
                 continue;
@@ -106,6 +120,16 @@ void run() {
 
         // Channel 0 is Geometry Dash's primary level/menu music voice. Other channels and
         // the effects bus are deliberately not mixed in this first Geode-integrated pass.
+        static std::string lastSourceState;
+        std::string sourceState = !s.enabled ? "mod disabled" :
+            !s.playing ? "music not playing" :
+            s.channelID != 0 ? "music is on a non-primary channel" :
+            s.path.empty() ? "replacement audio path is empty" : "streaming replacement music";
+        if (sourceState != lastSourceState) {
+            geode::log::info("Streamlabs audio source: {}{}", sourceState,
+                sourceState == "streaming replacement music" ? " (" + s.path + ")" : "");
+            lastSourceState = sourceState;
+        }
         if (!s.enabled || !s.playing || s.channelID != 0 || s.path.empty()) {
             decoder.close();
             openedPath.clear();
