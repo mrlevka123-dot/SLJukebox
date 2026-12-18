@@ -126,8 +126,8 @@ void selectLevel(std::string name) {
 }
 
 void initialize() {
-    auto result = Mod::get()->registerCustomSettingType("obs-offset", OffsetSetting::parse);
-    if (!result) log::error("Could not register OBS offset setting: {}", result.unwrapErr());
+    auto result = Mod::get()->registerCustomSettingType("streamlabs-offset", OffsetSetting::parse);
+    if (!result) log::error("Could not register Streamlabs offset setting: {}", result.unwrapErr());
 }
 
 double value() {
