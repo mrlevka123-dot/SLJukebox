@@ -57,6 +57,14 @@
         gain.connect(context.destination);
         track = { audio, gain, source, epoch: null, url: "", state: null };
         audio.addEventListener("loadedmetadata", () => syncTrack(track));
+        audio.addEventListener("playing", () => {
+          if (debug && track.state)
+            setStatus("connected", `Playing OBS song: ${track.state.name || "selected track"}`);
+        });
+        audio.addEventListener("error", () => {
+          if (debug && track.state)
+            setStatus("error", `Could not load OBS song: ${track.state.name || "selected track"}`);
+        });
         audio.addEventListener("timeupdate", () => {
           const s = track.state;
           if (s && s.looping && s.loopEnd > s.loopStart &&
@@ -185,8 +193,14 @@
                 setStatus(message.connected ? "connected" : "connecting",
                   message.message || (message.connected ? "Connected" : "Waiting for Geometry Dash"));
               }
-              else if (message.type === "song" || message.type === "songs-reset" ||
-                       message.type === "capture") applySong(message);
+              else if (message.type === "song") {
+                if (debug)
+                  setStatus(message.active && message.playing ? "connected" : "error",
+                    `OBS track ${message.channel}: ${message.name || "unknown"} — file ${message.active ? "found" : "missing"}, ${message.playing ? "playing" : "not playing"}`);
+                applySong(message);
+              }
+              else if (message.type === "songs-reset" || message.type === "capture")
+                applySong(message);
             } catch (_) {}
             return;
           }
