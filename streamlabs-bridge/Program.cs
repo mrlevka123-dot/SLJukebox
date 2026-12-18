@@ -10,16 +10,33 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Hosting;
+using System.Windows.Forms;
+
+Application.EnableVisualStyles();
+Application.SetCompatibleTextRenderingDefault(false);
 
 using var stop = new CancellationTokenSource();
-Console.CancelKeyPress += (_, e) => {
-    e.Cancel = true;
-    stop.Cancel();
-};
-
 using var timerResolution = new TimerResolution();
-var bridge = new LocalBridge();
-await bridge.RunAsync(stop.Token);
+var window = new BridgeWindow();
+window.FormClosed += (_, _) => stop.Cancel();
+
+var bridgeTask = Task.Run(async () => {
+    try {
+        var bridge = new LocalBridge();
+        await bridge.RunAsync(stop.Token);
+    }
+    catch (OperationCanceledException) { }
+    catch (Exception exception) {
+        window.ShowBridgeError(exception);
+    }
+});
+
+Application.Run(window);
+stop.Cancel();
+try {
+    await bridgeTask;
+}
+catch (OperationCanceledException) { }
 
 sealed class TimerResolution : IDisposable {
     public TimerResolution() {
@@ -118,29 +135,9 @@ sealed class LocalBridge {
 
         app.MapGet("/", async context => await ServeFile(context, "index.html"));
         app.MapGet("/pcm-worklet.js", async context => await ServeFile(context, "pcm-worklet.js"));
-        app.MapGet("/health", () => {
-            object[] tracks;
-            lock (songLock) {
-                tracks = songs.OrderBy(pair => pair.Key).Select(pair => (object)new {
-                    channel = pair.Key,
-                    name = pair.Value.Name,
-                    active = pair.Value.Active,
-                    playing = pair.Value.Playing,
-                    file = Path.GetFileName(pair.Value.Path),
-                    fileExists = !string.IsNullOrEmpty(pair.Value.Path) && File.Exists(pair.Value.Path)
-                }).ToArray();
-            }
-            var lastVoice = Interlocked.Read(ref lastVoicePacket);
-            var lastGlobal = Interlocked.Read(ref lastSongReceived);
-            return Results.Ok(new {
-                ok = true, status, connected, audioSeen, captureEnabled,
-                linkKeyPresent = key is not null,
-                voicePacketsReceived = Interlocked.Read(ref voicePacketsReceived),
-                lastVoicePacketAgeMs = lastVoice == 0 ? (long?)null : Math.Max(0, (NowNs() - lastVoice) / 1_000_000),
-                lastGlobalPacketAgeMs = lastGlobal == 0 ? (long?)null : Math.Max(0, (NowNs() - lastGlobal) / 1_000_000),
-                songTracks = tracks
-            });
-        });
+        app.MapGet("/health", async context => await ServeFile(context, "health.html"));
+        app.MapGet("/health.json", () => HealthResult());
+        app.MapGet("/api/health", () => HealthResult());
         app.MapGet("/song/{channel:int}", (int channel) => SongFileResult(channel));
 
         app.Map("/audio", async (HttpContext context) => {
@@ -190,6 +187,30 @@ sealed class LocalBridge {
             await app.StopAsync();
             udp.Dispose();
         }
+    }
+
+    private IResult HealthResult() {
+        object[] tracks;
+        lock (songLock) {
+            tracks = songs.OrderBy(pair => pair.Key).Select(pair => (object)new {
+                channel = pair.Key,
+                name = pair.Value.Name,
+                active = pair.Value.Active,
+                playing = pair.Value.Playing,
+                file = Path.GetFileName(pair.Value.Path),
+                fileExists = !string.IsNullOrEmpty(pair.Value.Path) && File.Exists(pair.Value.Path)
+            }).ToArray();
+        }
+        var lastVoice = Interlocked.Read(ref lastVoicePacket);
+        var lastGlobal = Interlocked.Read(ref lastSongReceived);
+        return Results.Ok(new {
+            ok = true, status, connected, audioSeen, captureEnabled,
+            linkKeyPresent = key is not null,
+            voicePacketsReceived = Interlocked.Read(ref voicePacketsReceived),
+            lastVoicePacketAgeMs = lastVoice == 0 ? (long?)null : Math.Max(0, (NowNs() - lastVoice) / 1_000_000),
+            lastGlobalPacketAgeMs = lastGlobal == 0 ? (long?)null : Math.Max(0, (NowNs() - lastGlobal) / 1_000_000),
+            songTracks = tracks
+        });
     }
 
     private static async Task ServeFile(HttpContext context, string fileName) {
