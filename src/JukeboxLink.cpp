@@ -483,17 +483,20 @@ std::optional<CachedPlayback> replacementForGamePath(std::string const& sourcePa
     auto const wanted = normalizedMusicPath(sourcePath);
     if (wanted.empty()) return std::nullopt;
 
-    std::optional<CachedPlayback> match;
+    // Reuse the path identity matcher tested independently from the level's IDs.
+    // These are all saved Streamlabs selections, not just this level's serialized IDs.
+    std::vector<MusicCandidate> candidates;
     for (int id : selectedIDs()) {
         auto const& cached = forPlayback(id);
-        if (cached.normalizedGamePath != wanted || !cached.obs || cached.obs->path.empty())
-            continue;
-        // A game path can be shared by multiple IDs. Never choose between distinct
-        // saved Streamlabs selections without an unambiguous identity.
-        if (match) return std::nullopt;
-        match = cached;
+        if (cached.obs && !cached.obs->path.empty() && !cached.normalizedGamePath.empty())
+            candidates.push_back({id, cached.normalizedGamePath});
     }
-    return match;
+    auto matched = songForPath(wanted, candidates);
+    if (!matched) return std::nullopt;
+
+    auto const& selected = forPlayback(*matched);
+    if (!selected.obs || selected.obs->path.empty()) return std::nullopt;
+    return selected;
 }
 
 // Not a WeakRef: assigning one that already holds an object repoints its controller without
