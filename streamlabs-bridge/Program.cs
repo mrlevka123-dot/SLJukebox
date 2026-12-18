@@ -77,6 +77,7 @@ sealed class LocalBridge {
 
     private sealed class SongTrack {
         public string Path = "";
+        public string Name = "";
         public int Epoch;
         public bool Active, Playing, Looping;
         public double Position, Rate = 1, Offset, LoopStart, LoopEnd;
@@ -115,7 +116,23 @@ sealed class LocalBridge {
 
         app.MapGet("/", async context => await ServeFile(context, "index.html"));
         app.MapGet("/pcm-worklet.js", async context => await ServeFile(context, "pcm-worklet.js"));
-        app.MapGet("/health", () => Results.Ok(new { ok = true, status }));
+        app.MapGet("/health", () => {
+            object[] tracks;
+            lock (songLock) {
+                tracks = songs.OrderBy(pair => pair.Key).Select(pair => (object)new {
+                    channel = pair.Key,
+                    name = pair.Value.Name,
+                    active = pair.Value.Active,
+                    playing = pair.Value.Playing,
+                    file = Path.GetFileName(pair.Value.Path),
+                    fileExists = !string.IsNullOrEmpty(pair.Value.Path) && File.Exists(pair.Value.Path)
+                }).ToArray();
+            }
+            return Results.Ok(new {
+                ok = true, status, connected, audioSeen, captureEnabled,
+                songTracks = tracks
+            });
+        });
         app.MapGet("/song/{channel:int}", (int channel) => SongFileResult(channel));
 
         app.Map("/audio", async (HttpContext context) => {
@@ -256,6 +273,7 @@ sealed class LocalBridge {
 
         var flags = ReadU32(data, 12);
         var path = ReadText(data, 264, 1024);
+        var name;
         var extension = Path.GetExtension(path).ToLowerInvariant();
         var supported = Path.IsPathRooted(path) && extension is
             ".mp3" or ".ogg" or ".oga" or ".wav" or ".m4a" or ".mp4" or ".aac";
@@ -284,6 +302,7 @@ sealed class LocalBridge {
                 now - track.LastBroadcast >= 150_000_000;
 
             track.Path = path;
+            track.Name = name;
             track.Epoch = epoch;
             track.Active = available;
             track.Playing = playing;
