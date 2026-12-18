@@ -13,6 +13,7 @@
 #include <jukebox/events/song_state_changed.hpp>
 #include <jukebox/events/indexes_loaded.hpp>
 #include <unordered_map>
+#include <unordered_set>
 #include <chrono>
 #include <filesystem>
 #include <cctype>
@@ -767,20 +768,43 @@ void fill(Snapshot& state, LevelSongs const* songs, MusicSource const& source) {
         std::sort(ids.begin(), ids.end());
         ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
         std::optional<CachedPlayback> selected;
+        unsigned readyMatches = 0;
+        std::string diagnostic = fmt::format(
+            "Empty FMOD path on channel {}; level IDs [{}], voice IDs [{}]:",
+            state.channelID,
+            fmt::join(*songs, ","),
+            fmt::join(source.extraIDs, ",")
+        );
         for (int id : ids) {
             auto const& cached = forPlayback(id);
+            diagnostic += fmt::format(
+                " id {} [picked={}, ready={}, path='{}', game='{}']",
+                id,
+                cached.obs.has_value(),
+                cached.obsReady,
+                cached.obs ? cached.obs->path : "",
+                cached.game.path
+            );
             if (!cached.obs || !cached.obsReady || cached.obs->path.empty()) continue;
-            if (selected) {
-                selected.reset();
-                break;
-            }
-            selected = cached;
+            ++readyMatches;
+            if (readyMatches == 1) selected = cached;
+            else selected.reset();
         }
-        if (selected) {
+        static std::mutex diagnosticMutex;
+        static std::unordered_set<std::string> reported;
+        {
+            std::lock_guard lock(diagnosticMutex);
+            if (reported.insert(diagnostic).second)
+                log::warn("{}; ready replacement matches={}", diagnostic, readyMatches);
+        }
+        if (readyMatches == 1 && selected) {
             state.song = selected->obs->name;
             state.path = selected->obs->path;
             state.offset += (selected->obs->offset - selected->game.offset) / 1000.0;
             log::info("Resolved empty FMOD music path from Jukebox song ID on channel {}", state.channelID);
+        }
+        else if (readyMatches > 1) {
+            log::warn("Not resolving empty FMOD path: multiple ready Jukebox replacements match");
         }
         return;
     }
