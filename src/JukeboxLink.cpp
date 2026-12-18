@@ -258,7 +258,7 @@ std::optional<Choice> choice(int id) {
         id,
         static_cast<int>(v["offset"].asInt().unwrapOr(0)),
         v["uid"].asString().unwrapOr(""),
-        v["name"].asString().unwrapOr("OBS song"),
+        v["name"].asString().unwrapOr("Streamlabs song"),
         v["path"].asString().unwrapOr(""),
         v["original"].asBool().unwrapOr(false)
     };
@@ -401,7 +401,7 @@ std::string download(Choice c, bool retry) {
     // the game's audio.
     else
         request = {
-            false, "OBS song not downloaded.\nDownload it in Jukebox, then re-pick your Game song."
+            false, "Streamlabs song not downloaded.\nDownload it in Jukebox, then re-pick your Game song."
         };
     return requests[k].error;
 }
@@ -527,7 +527,7 @@ public:
         control->m_gameLabel->setID("game-label"_spr);
         control->m_gameLabel->setScale(.25f);
         control->addChild(control->m_gameLabel);
-        control->m_obsLabel = geode::Label::create("OBS", "bigFont.fnt");
+        control->m_obsLabel = geode::Label::create("Streamlabs", "bigFont.fnt");
         control->m_obsLabel->setID("obs-label"_spr);
         control->m_obsLabel->setScale(.25f);
         control->addChild(control->m_obsLabel);
@@ -654,7 +654,7 @@ void select(jukebox::NongCell* cell) {
     // Only rows with a Game button can be picked, and only GD's original song may still be missing;
     // other downloads fail with "already downloaded" while Jukebox's file cache catches up.
     auto error = c.original ? download(c, true) : std::string();
-    if (!error.empty()) FLAlertLayer::create("OBS Song", error, "OK")->show();
+    if (!error.empty()) FLAlertLayer::create("Streamlabs Song", error, "OK")->show();
     refreshUI();
 }
 } // namespace
@@ -670,7 +670,7 @@ void showVersionNotice() {
     auto dependency = Loader::get()->getLoadedMod("fleym.nongd");
     auto found = dependency ? dependency->getVersion().toVString() : std::string("none");
     Notification::create(
-        fmt::format("Jukebox {} isn't supported yet.\nOBS plays the game's song.", found),
+        fmt::format("Jukebox {} isn't supported yet.\nStreamlabs plays the game's song.", found),
         NotificationIcon::Warning,
         6.f
     )
@@ -734,7 +734,7 @@ Readiness prepare(GJGameLevel* level, bool retry) {
     auto error = download(*cached.obs, retry);
     // A cache probe in flight is not evidence that a local file is missing.
     if (!cached.obs->path.empty() && !files().known(cached.obs->path)) return {false, ""};
-    return {false, error.empty() ? "OBS replacement unavailable" : error};
+    return {false, error.empty() ? "Streamlabs replacement unavailable" : error};
 }
 
 LevelSongs snapshotSongs(GJGameLevel* level) {
@@ -839,7 +839,7 @@ void initialize() {
             auto& r = requests[key(event.gdId(), std::string(event.uniqueId()))];
             r = {false, std::string(event.error())};
             if (auto c = choice(event.gdId()); c && c->uid == event.uniqueId())
-                Notification::create("OBS song download failed", NotificationIcon::Error)->show();
+                Notification::create("Streamlabs song download failed", NotificationIcon::Error)->show();
         })
         .leak();
     jukebox::event::NongDeleted()
