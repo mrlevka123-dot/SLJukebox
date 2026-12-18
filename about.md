@@ -4,7 +4,7 @@ Play one song in Geometry Dash and send a different replacement song to Streamla
 
 ## Setup
 
-1. Install SL Jukebox through Geode, along with Jukebox 3.9.x and Node IDs.
+1. Install the **`local.separate_song.geode`** file with Geode's **Install from file** option. Also install Jukebox 3.9.x and Node IDs.
 2. Enable **Streamlabs audio output** in SL Jukebox's Geode settings.
 3. Choose a Windows playback device for the Streamlabs output.
 4. In Streamlabs Desktop, add an **Audio Input Capture** source for the matching recording device.
