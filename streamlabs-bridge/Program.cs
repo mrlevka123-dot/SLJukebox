@@ -12,31 +12,38 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Hosting;
 using System.Windows.Forms;
 
-Application.EnableVisualStyles();
-Application.SetCompatibleTextRenderingDefault(false);
+internal static class Program {
+    [STAThread]
+    private static void Main() {
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
 
-using var stop = new CancellationTokenSource();
-using var timerResolution = new TimerResolution();
-var window = new BridgeWindow();
-window.FormClosed += (_, _) => stop.Cancel();
+        using var stop = new CancellationTokenSource();
+        using var timerResolution = new TimerResolution();
+        var window = new BridgeWindow();
+        _ = window.Handle;
+        window.FormClosed += (_, _) => stop.Cancel();
 
-var bridgeTask = Task.Run(async () => {
-    try {
-        var bridge = new LocalBridge();
-        await bridge.RunAsync(stop.Token);
+        var bridgeTask = Task.Run(async () => {
+            try {
+                var bridge = new LocalBridge();
+                await bridge.RunAsync(stop.Token);
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception exception) {
+                window.ShowBridgeError(exception);
+            }
+        });
+
+        Application.Run(window);
+        stop.Cancel();
+        try {
+            bridgeTask.GetAwaiter().GetResult();
+        }
+        catch (OperationCanceledException) { }
     }
-    catch (OperationCanceledException) { }
-    catch (Exception exception) {
-        window.ShowBridgeError(exception);
-    }
-});
-
-Application.Run(window);
-stop.Cancel();
-try {
-    await bridgeTask;
 }
-catch (OperationCanceledException) { }
 
 sealed class TimerResolution : IDisposable {
     public TimerResolution() {
