@@ -131,7 +131,7 @@ int main() {
     songs.push_back({789, "/nongs/song-b.mp3"});
     check(
         !songForPath("/nongs/song-b.mp3", songs),
-        "shared file cannot choose the wrong OBS replacement"
+        "shared file cannot choose the wrong Streamlabs replacement"
     );
     songs.pop_back();
     songs.push_back({456, "/nongs/song-b.mp3"});
@@ -329,12 +329,12 @@ int main() {
     auto shifts = effectStages(seen, none);
     check(
         shifts.count == 1 && shifts.stages[0].instance == 9,
-        "the first shifted effect sets OBS's SFX shifts"
+        "the first shifted effect sets Streamlabs SFX shifts"
     );
     shifts = effectStages(seen, kept);
     check(
         shifts.count == 1 && shifts.stages[0].instance == 7 && shifts.stages[0].pitch == .75f,
-        "a new effect's shifts keep OBS's running shifter and take the new pitch"
+        "a new effect's shifts keep Streamlabs' running shifter and take the new pitch"
     );
     seen.stages[0].fft = 2048;
     shifts = effectStages(seen, kept);
@@ -351,7 +351,7 @@ int main() {
     );
     check(
         effectStages(none, kept).count == 0,
-        "OBS's SFX shifts end once no shifted effect plays, so no held tail replays"
+        "Streamlabs SFX shifts end once no shifted effect plays, so no held tail replays"
     );
     StageList channel, group;
     channel.count = 1;
@@ -373,7 +373,7 @@ int main() {
         one.stages[0].instance != 22 && two.stages[0].instance != one.stages[0].instance &&
             (one.stages[0].instance & 0xffffffffffffULL) == 22 && one.stages[0].pitch == .75f &&
             one.stages[0].fft == 2048,
-        "each new effect gets OBS ids no earlier effect had, even on the same group shifter"
+        "each new effect gets Streamlabs ids no earlier effect had, even on the same group shifter"
     );
     auto const last = freshStages(group, UINT16_MAX),
                wrapped = freshStages(group, nextRun(UINT16_MAX));
