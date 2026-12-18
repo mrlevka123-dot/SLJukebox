@@ -223,7 +223,7 @@ public sealed class BridgeWindow : Form
         _audioDetail.Text = "Play a level to check the audio";
         _songValue.Text = "No song yet";
         _songDetail.Text = "Choose a Streamlabs song in Jukebox";
-        _footer.Text = "Waiting for the local service";
+        _footer.Text = "Streamer Safe Mode is on · waiting for the local service";
     }
 
     private static void AddStatusRow(Panel parent, int y, string title, Label value, Label detail)
