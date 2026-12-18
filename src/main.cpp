@@ -544,7 +544,14 @@ static bool sampleChannel(FMODAudioEngine* engine, int id, FMODMusic& music, GJB
     out.status = out.playing ? "Playing" : "Paused";
     out.level = state.level;
     out.attempt = state.attempt;
-    if (play) jukebox_link::fill(out, playingSongs ? &*playingSongs : nullptr, voice.source);
+    if (play && play->m_level) {
+        // Read song IDs from the live level at the sampling point. The cached global
+        // playingSongs can be cleared/replaced during level transitions while FMOD
+        // continues to report a live music voice.
+        auto levelSongs = jukebox_link::snapshotSongs(play->m_level);
+        jukebox_link::fill(out, &levelSongs, voice.source);
+    }
+    else jukebox_link::fill(out, nullptr, voice.source);
     else {
         if (newVoice || out.path.empty())
             out.path = CCFileUtils::get()->fullPathForFilename(music.m_filePath.c_str(), false);
@@ -622,7 +629,11 @@ static void sampleMusic(PlayLayer* play) {
                 out.fadeCount = count;
             }
             settings(out);
-            jukebox_link::fill(out, playingSongs ? &*playingSongs : nullptr, voice.source);
+            if (play->m_level) {
+                auto levelSongs = jukebox_link::snapshotSongs(play->m_level);
+                jukebox_link::fill(out, &levelSongs, voice.source);
+            }
+            else jukebox_link::fill(out, nullptr, voice.source);
             applyObservedStages(out, voice);
             if (id == 0 || state.song.empty()) state.song = out.song;
             publishSnapshot(out);
