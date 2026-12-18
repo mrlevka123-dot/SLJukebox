@@ -183,11 +183,23 @@ bool WasapiOutput::start(std::wstring const& endpointName) {
             bool nameMatches = false;
             if (SUCCEEDED(candidate->OpenPropertyStore(STGM_READ, &properties))) {
                 HRESULT nameResult = properties->GetValue(PKEY_Device_FriendlyName, &name);
-                nameMatches = SUCCEEDED(nameResult) && name.vt == VT_LPWSTR && name.pwszVal &&
-                    CompareStringOrdinal(name.pwszVal, -1, endpointName.c_str(), -1, TRUE) == CSTR_EQUAL;
                 if (SUCCEEDED(nameResult) && name.vt == VT_LPWSTR && name.pwszVal) {
+                    std::wstring const friendlyName = name.pwszVal;
+                    // Windows/driver versions may append a vendor description
+                    // to the friendly name, e.g. "CABLE Input (VB-Audio Virtual Cable)".
+                    // Accept that suffix, but not unrelated names such as "CABLE In 16ch".
+                    int const selectedLength = static_cast<int>(endpointName.size());
+                    bool const exactMatch = CompareStringOrdinal(
+                        friendlyName.c_str(), -1, endpointName.c_str(), -1, TRUE) == CSTR_EQUAL;
+                    bool const describedMatch = friendlyName.size() > endpointName.size() + 2 &&
+                        CompareStringOrdinal(friendlyName.c_str(), selectedLength,
+                            endpointName.c_str(), selectedLength, TRUE) == CSTR_EQUAL &&
+                        friendlyName[endpointName.size()] == L' ' &&
+                        friendlyName[endpointName.size() + 1] == L'(';
+                    nameMatches = exactMatch || describedMatch;
+
                     if (!availableDevices.empty()) availableDevices += L", ";
-                    availableDevices += name.pwszVal;
+                    availableDevices += friendlyName;
                 }
             }
 
