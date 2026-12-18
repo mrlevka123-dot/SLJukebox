@@ -1,32 +1,32 @@
 # Streamlabs Desktop audio bridge
 
-The .NET 8 companion receives authenticated Geometry Dash song metadata, clock synchronization, and sound-effects PCM from the Geode mod. It serves selected song files to the Streamlabs Browser Source and mixes the captured SFX bus into 48 kHz stereo PCM.
+The Windows bridge receives authenticated Geometry Dash song metadata, clock synchronization, and sound-effects PCM from the Geode mod. It serves selected song files to the Streamlabs Browser Source and mixes the captured SFX bus into 48 kHz stereo PCM.
 
 ## Requirements
 
 - Windows 10 or 11 (x64)
-- .NET 8 SDK
+- .NET 8 SDK (only needed to build from source; the published app is self-contained)
 - Geometry Dash 2.2091 with Geode 6.1.x
 - This branch's Streamlabs Jukebox mod, Fleeym Jukebox 3.9.x, and Node IDs 1.23.x
 - Streamlabs Desktop
 
-## Run from the repository
+## Run the Windows app
 
-```powershell
-dotnet run --project streamlabs-bridge/StreamlabsBridge.csproj
-```
+1. Extract the entire `streamlabs-audio-bridge-windows-x64` ZIP into a folder.
+2. Double-click `StreamlabsBridge.exe`.
+3. Keep the Streamlabs Jukebox window open while streaming.
 
-Keep the console window open while streaming. The companion listens only on loopback:
+The app has buttons to open the Browser Source, open the health dashboard, and copy the Browser Source URL. The companion listens only on loopback:
 - HTTP/browser page and selected song files: http://127.0.0.1:39023/
 - WebSocket audio and song updates: ws://127.0.0.1:39023/audio
 - Geometry Dash UDP: 127.0.0.1:39022
 
-In Streamlabs Desktop, add a **Browser Source** and set its URL to http://127.0.0.1:39023/. To show diagnostic status, append ?debug=1.
+In Streamlabs Desktop, add a **Browser Source** and set its URL to http://127.0.0.1:39023/?debug=1. The visual health dashboard is at http://127.0.0.1:39023/health; raw diagnostic JSON remains available at http://127.0.0.1:39023/health.json.
 
 ## Routing
 
 - Geometry Dash continues playing the Game-selected song locally.
-- The additional OBS checkbox in the Jukebox list selects the separate song that the Browser Source plays.
+- The additional Streamlabs checkbox in the Jukebox list selects the separate song that the Browser Source plays.
 - Each active FMOD music channel is synchronized using its song path, playback position, rate, offset, volume, and loop metadata.
 - The raw mixed music bus is not mixed into Streamlabs, preventing the Game song from being doubled.
 - Sound effects remain captured from the FMOD global bus and are mixed by the companion.
