@@ -756,7 +756,32 @@ void fill(Snapshot& state, LevelSongs const* songs, MusicSource const& source) {
         gameSong();
         return;
     }
-    if (source.path.empty()) return;
+    if (source.path.empty()) {
+        // FMOD can report an empty file path while Jukebox replacement music is audible.
+        // Resolve only when this voice identifies exactly one ready OBS song choice.
+        std::vector<int> ids;
+        if (state.channelID == 0 && !songs->empty()) ids.push_back(songs->front());
+        else ids = source.extraIDs;
+        std::sort(ids.begin(), ids.end());
+        ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+        CachedPlayback const* selected = nullptr;
+        for (int id : ids) {
+            auto const& cached = forPlayback(id);
+            if (!cached.obs || !cached.obsReady || cached.obs->path.empty()) continue;
+            if (selected) {
+                selected = nullptr;
+                break;
+            }
+            selected = &cached;
+        }
+        if (selected) {
+            state.song = selected->obs->name;
+            state.path = selected->obs->path;
+            state.offset += (selected->obs->offset - selected->game.offset) / 1000.0;
+            log::info("Resolved empty FMOD music path from Jukebox song ID on channel {}", state.channelID);
+        }
+        return;
+    }
     std::vector<MusicCandidate> candidates;
     for (auto const* ids : {songs, &source.extraIDs})
         for (int id : *ids)
