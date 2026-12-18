@@ -1,55 +1,46 @@
-# OBS Jukebox
+# SL Jukebox
 
-Separate GD/Song output for OBS. Also keeps sound effects. No driver/audio cable installation.
+Choose one song for Geometry Dash and a different replacement song for your Streamlabs Desktop audio. The Streamlabs output runs inside the Geode mod on Windows and sends replacement music to a separate Windows playback device.
 
-<img width="1965" height="1344" alt="image" src="https://github.com/user-attachments/assets/55ee1a25-3af0-42bc-b442-13518b669613" />
+## Requirements
 
+- Geometry Dash 2.2091
+- Geode 6.1.0 or newer in the 6.x series
+- Jukebox 3.9.x
+- Node IDs from Geode's mod list
+- Streamlabs Desktop
+- A separate playback/recording endpoint for Streamlabs to capture. VB-AUDIO Virtual Cable is one option; a suitable physical audio device also works.
 
 ## Installation
 
-1. Go to **Releases** on this repository's GitHub page. If you are GD 2.2081, install [v1.2.5](https://github.com/navinor/OBSJukebox/releases#release-v1.2.5). Otherwise, install the latest version.
-3. Download the setup for your platform (the .exe on Windows, the .zip on macOS).
-4. Run it. On Windows, tick **Install Jukebox 3.9.1** if you don't have Jukebox yet, and **Add GD Sounds to my existing OBS scenes** if you want setup to add the source. Both are off by default.
-5. It will ask you to close OBS and GD if they are running.
-<img width="716" height="643" alt="OBS Jukebox Windows setup" src="docs/images/setup-windows.png" />
+1. Install **SL Jukebox** (`local.separate_song.geode`) through Geode.
+2. Install Jukebox 3.9.x and Node IDs from Geode's mod list if you do not already have them.
+3. In Geode's mod settings, enable **Streamlabs audio output**.
+4. Choose the Windows playback endpoint that Streamlabs should receive. For VB-AUDIO Virtual Cable, select **CABLE Input**.
+5. In Streamlabs Desktop, add an **Audio Input Capture** source and select the matching recording endpoint. For VB-AUDIO Virtual Cable, select **CABLE Output**.
+6. Keep the Audio Input Capture source enabled in the Streamlabs mixer.
 
-6. Install **Node IDs** from Geode's mod list in GD if you don't have it. OBS Jukebox doesn't load without it, and setup doesn't install it.
-
-Done! Change OBS/Game volume in pause menu. Other options in geode mod menu.
-
-If you didn't let setup add it (and always on macOS), add **GD Sounds** in OBS once after installation.
-
-<img width="111" height="233" alt="image" src="https://github.com/user-attachments/assets/3af2ad0d-5e2f-489b-814f-e33b7ae55eb9" />
+The playback and recording endpoint names are intentionally different for VB-AUDIO Virtual Cable: SL Jukebox plays to **CABLE Input**, and Streamlabs captures **CABLE Output**.
 
 ## Usage
 
-In Jukebox, check 'Game' for your in-game audio (not heard in OBS' output) and 'OBS' for the OBS output (not heard in game)
-Toggle between Game/OBS volume control in pause menu.
-<img width="1848" height="285" alt="image" src="https://github.com/user-attachments/assets/11024e80-051b-41e3-87dd-5e31e00a6cb8" />
+- In a level's Jukebox list, select **Game** for the song Geometry Dash should play and **Streamlabs** for the replacement sent to Streamlabs Desktop.
+- In the pause menu, use the **Game / Streamlabs** toggle to switch the volume sliders between the in-game audio and the separate Streamlabs output.
+- The **Streamlabs audio output device** setting selects the Windows playback endpoint. Leave it empty to use the default Multimedia playback device.
 
-Update the mod and the OBS plugin together. This version of each only works with the other, and OBS's source properties say which one to update.
+The separate Streamlabs output currently carries replacement music. It does not mix secondary music voices or sound effects into that output.
 
-## Updates
+## Pitch shifting and updates
 
-From 1.2.4 on, OBS Jukebox checks for a new version once per launch on Windows and macOS, and installs the mod and the OBS plugin together. Updates install while GD and OBS are closed, and never close OBS. Choose how it asks under **Settings > Updates**. On Linux, download new versions from the releases page.
+The **Pitch shift applies to** setting chooses whether other mods' pitch shifting affects both game audio and the separate Streamlabs output, or just the Streamlabs output.
 
-The OBS plugin also checks github.com each time OBS starts. When the latest release needs a different Geometry Dash version, for example after a GD update, OBS asks once per required GD version whether to open the download page. It doesn't ask if you are streaming or recording when the check finishes.
-
-## Speedhack and pitch shifting
-
-When another mod pitch shifts the game's audio with FMOD's pitch shifter, OBS applies the same shifters in the same order: on each music channel, on the music group and on sound effects. A replacement OBS song follows them too. To hear the game at its normal pitch while OBS stays shifted, set **Pitch shift applies to** to **Just OBS** in the mod's settings. Sound effects then share one shift in OBS, taken from the first shifted effect playing.
-
-This mod utilizes [Stephan M. Bernsee's smbPitchShift algorithm](https://blogs.zynaptiq.com/bernsee/download/), the [same algorithm used by FMOD](https://www.fmod.com/docs/2.04/api/effects-reference.html#pitch-shifter), the audio middleware used in Geometry Dash, to ensure maximum parity.
+The **Updates** setting controls when SL Jukebox checks for and installs updates. For automatic installation, close Geometry Dash and Streamlabs Desktop when prompted.
 
 ## Compatibility
 
-Requires Geode 6.1.0 or newer in the 6.x series, Geometry Dash 2.2091, and Jukebox 3.9.x.
+The integrated Streamlabs audio output is Windows-only. It is built for Geometry Dash 2.2091, Geode 6.1.0, and Jukebox 3.9.x.
 
-Windows x64 and macOS 13+ (Apple Silicon) are (somewhat) supported. Linux support through Proton is experimental.
-
-Run OBS as your normal user, not as administrator. OBS only follows packets signed with a key that the mod writes where only your account can read it. A program already running as you can read that key too, and an OBS running as administrator would then open files for it that only an administrator can read.
-
-## AI-Generated code disclosure
+## AI-generated code disclosure
 
 There is code generated by LLMs in this repository. I understand if you do not want to use it for that reason.
 
