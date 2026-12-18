@@ -356,7 +356,7 @@ void startUpdate(bool restart, bool viaNotice) {
                         std::this_thread::sleep_for(std::chrono::milliseconds(250));
                         auto r = readResult();
                         // Only a waiting result makes it ready: the macOS setup takes its lock
-                        // before it looks for OBS, so a held lock doesn't mean it will wait for GD.
+                        // before it checks for the desktop audio host, so a held lock doesn't mean it will wait for GD.
                         ready = r && r->version == version && r->status == ur::Status::Waiting;
                     }
                     // Lock first: a setup writes its result before it lets go of the lock.
@@ -386,8 +386,8 @@ void startUpdate(bool restart, bool viaNotice) {
                                     if (!reported)
                                         notify(
                                             reopen ?
-                                                "OBS Jukebox: Close GD and OBS to update" :
-                                                "OBS Jukebox: Close GD and OBS to finish updating"
+                                                "SL Jukebox: Close GD and Streamlabs to update" :
+                                                "SL Jukebox: Close GD and Streamlabs to finish updating"
                                         );
                                     return;
                                 }
@@ -397,7 +397,7 @@ void startUpdate(bool restart, bool viaNotice) {
                                 return;
                             }
                             if (!restart) {
-                                notify("OBS Jukebox: Update installs when GD and OBS close");
+                                notify("SL Jukebox: Update installs when GD and OBS close");
                                 return;
                             }
                             if (!viaNotice) {
@@ -406,7 +406,7 @@ void startUpdate(bool restart, bool viaNotice) {
                                 exitForUpdate(reopen, startedOn);
                                 return;
                             }
-                            notify("OBS Jukebox: Updating. GD will restart.");
+                            notify("SL Jukebox: Updating. GD will restart.");
                             std::thread([reopen, startedOn] {
                                 std::this_thread::sleep_for(std::chrono::seconds(3));
                                 Loader::get()->queueInMainThread([reopen, startedOn] {
@@ -425,12 +425,12 @@ void exitForUpdate(bool reopen, unsigned startedOn) {
     panel = Panel::None;
 
     bool left = !onMainMenu() || menuGeneration != startedOn;
-    if (left || !reopen || update_platform::obsRunning()) {
+    if (left || !reopen || update_platform::audioHostRunning()) {
         log::info("Not closing GD for the update (left the menu: {}, reopen flag: {})", left, reopen);
         refreshPanel();
         notify(
-            reopen ? "OBS Jukebox: Close GD and OBS to update" :
-                     "OBS Jukebox: Close GD and OBS to finish updating"
+            reopen ? "SL Jukebox: Close GD and Streamlabs to update" :
+                     "SL Jukebox: Close GD and Streamlabs to finish updating"
         );
         return;
     }
@@ -456,7 +456,7 @@ void failedStart(ur::Version version, bool setupSeen) {
     }
 }
 
-void decide(Offer o, bool obsRunning, ur::Mode mode) {
+void decide(Offer o, bool audioHostRunning, ur::Mode mode) {
     // Geode only loads a mod on the GD version it targets, so a release for another GD can't run here.
     if (o.manifest.gd != Mod::get()->getMetadata().getGameVersion()) {
         log::info("The latest release needs GD {}", o.manifest.gd);
@@ -465,7 +465,7 @@ void decide(Offer o, bool obsRunning, ur::Mode mode) {
     auto saved = loadSaved();
     auto hasEntry = ur::entryFor(o.manifest, platform()).has_value();
     auto choice = ur::planOffer(
-        {mode, platform(), running(), o.manifest.version, hasEntry, obsRunning, onMainMenu(), saved}
+        {mode, platform(), running(), o.manifest.version, hasEntry, audioHostRunning, onMainMenu(), saved}
     );
 
     if (choice != ur::Offer::None && choice != ur::Offer::LinkPanel &&
@@ -518,7 +518,7 @@ void check(ur::Mode mode) {
         log::warn("update.json has an unexpected form");
         return;
     }
-    bool obs = update_platform::obsRunning();
+    bool obs = update_platform::audioHostRunning();
     Loader::get()->queueInMainThread([o = Offer{*manifest, text, *signature}, obs, mode]() mutable {
         decide(std::move(o), obs, mode);
     });
@@ -590,7 +590,7 @@ void drawPanel(MenuLayer* menu) {
     background->setAnchorPoint({0.f, 0.f});
     root->addChild(background);
     auto title = geode::Label::create(
-        progress ? progressText : fmt::format("OBS Jukebox {} is out", ur::toString(panelVersion)),
+        progress ? progressText : fmt::format("SL Jukebox {} is out", ur::toString(panelVersion)),
         "bigFont.fnt"
     );
     title->setLimitLabelWidth(210.f, .4f, .1f);
@@ -605,15 +605,15 @@ void drawPanel(MenuLayer* menu) {
         refreshPanel();
     };
     if (panel == Panel::Ask) {
-        if (!update_platform::obsRunning())
+        if (!update_platform::audioHostRunning())
             buttons->addChild(button("Update now", [] {
-                if (update_platform::obsRunning()) {
+                if (update_platform::audioHostRunning()) {
                     refreshPanel();
                     return;
                 }
                 startUpdate(true, false);
             }));
-        buttons->addChild(button("After I close GD and OBS", [] {
+        buttons->addChild(button("After I close GD and Streamlabs", [] {
             panel = Panel::None;
             refreshPanel();
             startUpdate(false, false);
@@ -663,10 +663,10 @@ void onMainMenu(MenuLayer* menu) {
                   ur::Notice::Repair})
                 pendingNotices.push_back(ur::noticeText(notice, panelVersion));
             for (auto text :
-                 {"OBS Jukebox: Update installs when GD and OBS close",
-                  "OBS Jukebox: Updating. GD will restart.",
-                  "OBS Jukebox: Close GD and OBS to update",
-                  "OBS Jukebox: Close GD and OBS to finish updating"})
+                 {"SL Jukebox: Update installs when GD and OBS close",
+                  "SL Jukebox: Updating. GD will restart.",
+                  "SL Jukebox: Close GD and Streamlabs to update",
+                  "SL Jukebox: Close GD and Streamlabs to finish updating"})
                 pendingNotices.push_back(text);
         }
         panel = what == "link" ? Panel::Link :
