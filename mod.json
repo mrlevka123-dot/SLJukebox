@@ -25,8 +25,8 @@
       "type": "string",
       "name": "Pitch shift applies to",
       "description": "Determines whether pitch shifting set by other mods affects your game and Streamlabs output, or just Streamlabs.",
-      "default": "Both game and OBS",
-      "one-of": ["Both game and OBS", "Just OBS"]
+      "default": "Both game and Streamlabs",
+      "one-of": ["Both game and Streamlabs", "Just Streamlabs"]
     },
     "offset": {
       "type": "custom:obs-offset",
