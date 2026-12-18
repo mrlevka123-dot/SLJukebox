@@ -551,8 +551,8 @@ static bool sampleChannel(FMODAudioEngine* engine, int id, FMODMusic& music, GJB
         auto levelSongs = jukebox_link::snapshotSongs(play->m_level);
         jukebox_link::fill(out, &levelSongs, voice.source);
     }
-    else jukebox_link::fill(out, nullptr, voice.source);
     else {
+        jukebox_link::fill(out, nullptr, voice.source);
         if (newVoice || out.path.empty())
             out.path = CCFileUtils::get()->fullPathForFilename(music.m_filePath.c_str(), false);
         out.song = "GD music";
