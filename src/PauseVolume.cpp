@@ -56,7 +56,7 @@ class $modify(ObsJukeboxPauseVolume, PauseLayer) {
         menu->setID("obs-volume-menu"_spr);
         menu->setPosition(ccp(0, 0));
         fields->button =
-            ButtonSprite::create("Game", 54, true, "bigFont.fnt", "GJ_button_01.png", 22, .45f);
+            ButtonSprite::create("Game", 94, true, "bigFont.fnt", "GJ_button_01.png", 22, .45f);
         auto button = CCMenuItemSpriteExtra::create(
             fields->button, this, menu_selector(ObsJukeboxPauseVolume::onVolumeTarget)
         );
@@ -100,7 +100,7 @@ class $modify(ObsJukeboxPauseVolume, PauseLayer) {
     void onVolumeTarget(CCObject*) {
         auto fields = m_fields.self();
         fields->obs = !fields->obs;
-        fields->button->setString(fields->obs ? "OBS" : "Game");
+        fields->button->setString(fields->obs ? "Streamlabs" : "Game");
         auto color = fields->obs ? ccc3(120, 210, 255) : ccc3(255, 255, 255);
         fields->button->setColor(color);
         if (fields->musicIcon) fields->musicIcon->setColor(color);
