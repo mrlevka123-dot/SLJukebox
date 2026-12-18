@@ -1,20 +1,32 @@
 # Streamlabs Jukebox (development branch)
 
-This branch is an experimental standalone Geometry Dash audio-capture prototype.
+This branch ports the original Jukebox song-routing controls to Streamlabs Desktop.
 
-## What is implemented
+## What this branch is intended to do
 
-- Captures Geometry Dash background music directly from its FMOD background-music channel.
-- Captures Geometry Dash sound effects directly from its FMOD global channel.
-- Does not require Fleeym's Jukebox Geode mod or Node IDs.
-- Sends the two streams over an authenticated local loopback connection.
-- Includes an experimental .NET desktop companion and a Streamlabs Browser Source that can play 48 kHz stereo PCM over a local WebSocket.
+- Keep the selected **Game** song playing through Geometry Dash as usual.
+- Let you choose a separate **OBS** song in the Fleeym Jukebox song list for Streamlabs.
+- Restore the Game / OBS target switch in Geometry Dash's level pause menu, so the two volume sliders edit either game's volume or Streamlabs' output volume.
+- Send Geometry Dash sound effects to the local .NET companion as authenticated PCM.
+- Send selected music files through the local .NET companion to the Streamlabs Browser Source, without duplicating the game's original music bus.
+- Use a normal Streamlabs Browser Source; a native OBS plugin is not required.
 
-## Try the current prototype
+## Requirements
 
-1. Build/install the Geode mod package from this branch in Geometry Dash.
-2. Start Geometry Dash so the mod creates its local link key.
-3. Run the desktop companion from this repository with .NET 8 installed:
+- Windows 10/11 x64
+- .NET 8 SDK/runtime
+- Geometry Dash 2.2091
+- Geode 6.1.x
+- Fleeym Jukebox 3.9.x
+- Node IDs 1.23.x
+
+The Geode package declares the Jukebox and Node IDs dependencies. Install/enable them in Geode before testing the Streamlabs mod.
+
+## Setup
+
+1. Install the Streamlabs Jukebox .geode package built from this branch.
+2. Start Geometry Dash and make sure the local bridge key is created.
+3. Run the companion from the repository root:
 
    `dotnet run --project streamlabs-bridge/StreamlabsBridge.csproj`
 
@@ -22,27 +34,15 @@ This branch is an experimental standalone Geometry Dash audio-capture prototype.
 
    `http://127.0.0.1:39023/`
 
-The companion listens only on localhost. It receives the mod's authenticated UDP audio on port 39022 and serves the browser source on port 39023. If another receiver (including the old OBS plugin) is already using UDP port 39022, close it before starting this companion.
+5. In Fleeym Jukebox, keep your normal Game selection. Right-click a song row to choose the separate OBS/Streamlabs song for that level.
+6. In a level's pause menu, use the Game / OBS switch between the two slider targets.
 
-## Important status
+The companion listens only on localhost. It receives authenticated UDP packets on port 39022 and serves the browser source and selected local song files on port 39023.
 
-This is **not a finished Streamlabs release**. The standalone Geode sender, local receiver, and browser playback page have been implemented in source, but the builds and end-to-end in-game audio path still need to pass automated and manual tests. The old OBS installer scripts are not a Streamlabs installer and should not be used.
+## Development status
 
-## Requirements for the current prototype
+**Experimental — not release-ready.** This feature branch restores the original per-song metadata and pause-menu UI to the Streamlabs target and adds file playback in the Browser Source. The Geode build, .NET build, audio synchronization, file-format compatibility, and live Streamlabs playback still need CI and manual verification before this should replace an installed working build.
 
-- Windows x64 for the local .NET companion
-- .NET 8 SDK/runtime for `dotnet run`
-- Geometry Dash 2.2091
-- Geode 6.1.x
+The old OBS native plugin and legacy installer are not part of this Streamlabs route. Do not install them for this setup.
 
-## Development
-
-The standalone Geode target compiles only:
-
-- `src/CaptureOnly.cpp` — session/clock heartbeat and FMOD tap scheduling
-- `src/Bridge.cpp` — authenticated local session and clock synchronization
-- `src/AudioTap.cpp` — direct FMOD capture of music and sound effects
-
-The desktop receiver is in `streamlabs-bridge/`; the Browser Source is in `streamlabs-source/`.
-
-See [Streamlabs port notes](STREAMLABS_PORT_NOTES.md) for architecture and testing status.
+See [Streamlabs port notes](STREAMLABS_PORT_NOTES.md) for the architecture and remaining validation items.
