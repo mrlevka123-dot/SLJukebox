@@ -201,7 +201,7 @@ static matjson::Value streamlabsLevelOffsets() {
     );
     if (values.isObject() && values.size() != 0) return values;
 
-    // Keep per-level timing when upgrading from the former OBS-branded setting key.
+    // Keep per-level timing when upgrading from the legacy setting key.
     auto legacy = Mod::get()->getSavedValue<matjson::Value>(
         "obs-level-offsets", matjson::Value::object()
     );
