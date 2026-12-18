@@ -64,6 +64,12 @@
     .stat + .stat { border-left:1px solid var(--line-soft); padding-left:16px; }
     .stat span { display:block; margin-bottom:4px; color:var(--quiet); font-size:11px; }
     .stat strong { font-size:16px; font-weight:600; font-variant-numeric:tabular-nums; }
+    .safe-control { display:flex; align-items:center; gap:7px; color:var(--muted); font-size:11px; }
+    .safe-control input { accent-color:#78b88d; }
+    body[data-safe="on"] .diagnostics { display:none; }
+    body[data-safe="on"] .track-meta { display:none; }
+    body[data-safe="on"] #key-detail { display:none; }
+    body[data-safe="on"] .links a[href="/health.json"] { display:none; }
     .bottom { display:flex; justify-content:space-between; align-items:center; gap:18px; margin-top:24px; }
     .links { display:flex; flex-wrap:wrap; gap:17px; font-size:11px; }
     footer { color:var(--quiet); font-size:11px; text-align:right; }
@@ -149,6 +155,7 @@
     </section>
 
     <div class="bottom">
+      <label class="safe-control"><input id="safe-mode" type="checkbox" checked> Streamer Safe Mode</label>
       <nav class="links">
         <a href="/health.json" target="_blank" rel="noreferrer">Raw diagnostic data</a>
         <a href="/" target="_blank" rel="noreferrer">Browser Source</a>
@@ -159,6 +166,15 @@
 
   <script>
     const byId = id => document.getElementById(id);
+    const safeToggle = byId("safe-mode");
+    const safeSaved = localStorage.getItem("jukebox-streamer-safe-mode");
+    safeToggle.checked = safeSaved === null ? true : safeSaved === "on";
+    const applySafeMode = () => {
+      document.body.dataset.safe = safeToggle.checked ? "on" : "off";
+      localStorage.setItem("jukebox-streamer-safe-mode", safeToggle.checked ? "on" : "off");
+    };
+    safeToggle.addEventListener("change", applySafeMode);
+    applySafeMode();
     const setValue = (id, value, tone = "neutral") => {
       const node = byId(id); node.textContent = value; node.dataset.tone = tone;
     };
@@ -199,7 +215,7 @@
         byId("connection-detail").textContent = key ? "The Geode mod has supplied its local link key." : "Waiting for Geode to create its local key.";
         setValue("audio-value", !capture ? "Turned off" : audio ? "Audio detected" : "No audio yet", !capture ? "warn" : audio ? "ok" : "warn");
         byId("audio-detail").textContent = !capture ? "Enable Streamlabs audio in the mod settings." : audio ? "Geometry Dash audio is reaching the bridge." : "Resume gameplay to send an audio test.";
-        setValue("key-value", key ? "Found" : "Not found", key ? "ok" : "warn");
+        setValue("key-value", key ? "Mod connected" : "Waiting", key ? "ok" : "warn");
         byId("key-detail").textContent = key ? "The local mod-to-bridge link is ready." : "Start Geometry Dash with the mod enabled.";
 
         byId("track-count").textContent = tracks.length ? tracks.length + (tracks.length === 1 ? " channel" : " channels") : "No song data yet";
