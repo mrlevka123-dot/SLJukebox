@@ -63,10 +63,10 @@ bool Bridge::start() {
     if (socket == BAD_SOCKET) return false;
     if (!writeLinkKey(processLinkKey())) {
 #if __has_include(<Geode/Geode.hpp>)
-        geode::log::error("OBS Jukebox could not write its link key, so OBS will ignore the game");
+        geode::log::error("Legacy audio-plugin link key could not be written; the companion audio plugin will ignore the game");
 #else
         std::fprintf(
-            stderr, "OBS Jukebox could not write its link key, so OBS will ignore the game\n"
+            stderr, "Legacy audio-plugin link key could not be written; the companion audio plugin will ignore the game\n"
         );
 #endif
     }
@@ -186,14 +186,14 @@ void Bridge::publish(Snapshot const& s) {
         if (tooLong && !longPathLogged) {
 #if __has_include(<Geode/Geode.hpp>)
             geode::log::warn(
-                "OBS song path exceeds the {} byte transport limit ({} bytes)",
+                "Replacement song path exceeds the {} byte transport limit ({} bytes)",
                 sizeof(p.path) - 1,
                 s.path.size()
             );
 #else
             std::fprintf(
                 stderr,
-                "OBS song path exceeds the %zu byte transport limit (%zu bytes)\n",
+                "Replacement song path exceeds the %zu byte transport limit (%zu bytes)\n",
                 sizeof(p.path) - 1,
                 s.path.size()
             );
@@ -202,7 +202,7 @@ void Bridge::publish(Snapshot const& s) {
         }
 #if __has_include(<Geode/Geode.hpp>)
         if (!tooLong && !invalidPathLogged) {
-            geode::log::warn("OBS song path is not valid UTF-8, so OBS can't play it");
+            geode::log::warn("Replacement song path is not valid UTF-8; the companion audio plugin cannot play it");
             invalidPathLogged = true;
         }
 #endif
