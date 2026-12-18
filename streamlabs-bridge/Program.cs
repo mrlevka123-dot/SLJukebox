@@ -97,6 +97,8 @@ sealed class LocalBridge {
     private IPEndPoint? gamePeer;
     private ulong session;
     private long lastSongReceived;
+    private long voicePacketsReceived;
+    private long lastVoicePacket;
     private long lastProbe;
     private long lastAudioReceived;
     private volatile bool connected;
@@ -128,8 +130,14 @@ sealed class LocalBridge {
                     fileExists = !string.IsNullOrEmpty(pair.Value.Path) && File.Exists(pair.Value.Path)
                 }).ToArray();
             }
+            var lastVoice = Interlocked.Read(ref lastVoicePacket);
+            var lastGlobal = Interlocked.Read(ref lastSongReceived);
             return Results.Ok(new {
                 ok = true, status, connected, audioSeen, captureEnabled,
+                linkKeyPresent = key is not null,
+                voicePacketsReceived = Interlocked.Read(ref voicePacketsReceived),
+                lastVoicePacketAgeMs = lastVoice == 0 ? (long?)null : Math.Max(0, (NowNs() - lastVoice) / 1_000_000),
+                lastGlobalPacketAgeMs = lastGlobal == 0 ? (long?)null : Math.Max(0, (NowNs() - lastGlobal) / 1_000_000),
                 songTracks = tracks
             });
         });
@@ -271,6 +279,8 @@ sealed class LocalBridge {
         if (session != newSession || gamePeer is null || gamePeer.Port != from.Port)
             return;
 
+        Interlocked.Increment(ref voicePacketsReceived);
+        Interlocked.Exchange(ref lastVoicePacket, now);
         var flags = ReadU32(data, 12);
         var path = ReadText(data, 264, 1024);
         var name = ReadText(data, 168, 96);
