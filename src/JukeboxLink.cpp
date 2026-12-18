@@ -876,16 +876,16 @@ void fill(Snapshot& state, LevelSongs const* songs, MusicSource const& source) {
     // exposes in its multi-song picker. Match against every saved Streamlabs selection
     // using the active Game-song path as an independent identity.
     if (auto selected = replacementForGamePath(source.path)) {
-        state.song = selected->obs->name;
-        state.path = selected->obs->path;
-        state.offset += (selected->obs->offset - selected->game.offset) / 1000.0;
+        state.song = selected->streamlabs->name;
+        state.path = selected->streamlabs->path;
+        state.offset += (selected->streamlabs->offset - selected->game.offset) / 1000.0;
         return;
     }
 
     if (auto selected = uniqueReadyReplacement()) {
-        state.song = selected->obs->name;
-        state.path = selected->obs->path;
-        state.offset += (selected->obs->offset - selected->game.offset) / 1000.0;
+        state.song = selected->streamlabs->name;
+        state.path = selected->streamlabs->path;
+        state.offset += (selected->streamlabs->offset - selected->game.offset) / 1000.0;
         return;
     }
 
