@@ -14,6 +14,7 @@
 #include <jukebox/events/indexes_loaded.hpp>
 #include <unordered_map>
 #include <unordered_set>
+#include <charconv>
 #include <chrono>
 #include <filesystem>
 #include <cctype>
@@ -385,7 +386,11 @@ std::string normalizedMusicPath(std::string const& path) {
     static std::unordered_map<std::string, std::string> normalized;
     if (auto found = normalized.find(path); found != normalized.end()) return found->second;
     if (normalized.size() >= 4096) normalized.clear();
-    auto full = CCFileUtils::get()->fullPathForFilename(path.c_str(), false);
+    // FMOD frequently reports an absolute path for built-in Resources tracks.
+    // Passing that through the search-path resolver can produce a different result
+    // from the absolute Jukebox manifest path, so normalize absolute paths directly.
+    auto full = std::filesystem::path(path).is_absolute() ?
+        path : CCFileUtils::get()->fullPathForFilename(path.c_str(), false);
     auto file = utf8Path(full);
     if (!file) return {};
     // asp's lexicallyNormal rewrites drive-relative and UNC paths, which would merge distinct songs.
