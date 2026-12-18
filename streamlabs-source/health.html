@@ -128,7 +128,7 @@
         </div>
         <div class="status-row">
           <span class="number">03</span>
-          <div><div class="status-name">Geode link key</div><div class="status-detail" id="key-detail">Used by the mod to identify this local connection</div></div>
+          <div><div class="status-name">Geode mod</div><div class="status-detail" id="key-detail">Checking the local mod connection</div></div>
           <div class="status-value" id="key-value" data-tone="warn">Checking…</div>
         </div>
       </div>
@@ -160,7 +160,7 @@
         <a href="/health.json" target="_blank" rel="noreferrer">Raw diagnostic data</a>
         <a href="/" target="_blank" rel="noreferrer">Browser Source</a>
       </nav>
-      <footer><span id="refresh-state">Refreshing every 2.5 seconds</span><br>Only available on this PC · UDP 39022 · HTTP 39023</footer>
+      <footer><span id="refresh-state">Refreshing every 2.5 seconds</span><br>Only available on this PC</footer>
     </div>
   </main>
 
@@ -212,11 +212,11 @@
           : "A part of the setup is still waiting. Open Geometry Dash and play a level to check the full connection.";
 
         setValue("connection-value", connected ? "Connected" : "Not connected", connected ? "ok" : "warn");
-        byId("connection-detail").textContent = key ? "The Geode mod has supplied its local link key." : "Waiting for Geode to create its local key.";
+        byId("connection-detail").textContent = key ? "The Geode mod is connected to the bridge." : "Waiting for the Geode mod to connect.";
         setValue("audio-value", !capture ? "Turned off" : audio ? "Audio detected" : "No audio yet", !capture ? "warn" : audio ? "ok" : "warn");
         byId("audio-detail").textContent = !capture ? "Enable Streamlabs audio in the mod settings." : audio ? "Geometry Dash audio is reaching the bridge." : "Resume gameplay to send an audio test.";
         setValue("key-value", key ? "Mod connected" : "Waiting", key ? "ok" : "warn");
-        byId("key-detail").textContent = key ? "The local mod-to-bridge link is ready." : "Start Geometry Dash with the mod enabled.";
+        byId("key-detail").textContent = key ? "The local mod connection is ready." : "Start Geometry Dash with the mod enabled.";
 
         byId("track-count").textContent = tracks.length ? tracks.length + (tracks.length === 1 ? " channel" : " channels") : "No song data yet";
         const trackList = byId("tracks"); trackList.replaceChildren();
