@@ -6,6 +6,8 @@
 #include <Geode/utils/Keyboard.hpp>
 #include <jukebox/ui/list/nong_cell.hpp>
 #include <jukebox/ui/list/nong_list.hpp>
+#include <jukebox/managers/nong_manager.hpp>
+#include <jukebox/nong/nong.hpp>
 #include <jukebox/events/song_download_finished.hpp>
 #include <jukebox/events/song_download_failed.hpp>
 #include <jukebox/events/nong_deleted.hpp>
@@ -54,9 +56,15 @@ struct CachedPlayback {
 };
 
 std::unordered_map<int, CachedPlayback> playback;
+std::vector<int> savedSelectionIDs;
+Clock::time_point savedSelectionIDsRead{};
 
 void invalidate(int id) {
     playback.erase(id);
+}
+
+void invalidateSavedSelectionIDs() {
+    savedSelectionIDsRead = {};
 }
 
 struct CellAccess : jukebox::NongCell {
@@ -250,6 +258,30 @@ matjson::Value saved() {
     return Mod::get()->getSavedValue<matjson::Value>("obs-selections", matjson::Value::object());
 }
 
+std::vector<int> const& selectedIDs() {
+    auto now = Clock::now();
+    if (savedSelectionIDsRead != Clock::time_point{} &&
+        now - savedSelectionIDsRead < std::chrono::seconds(1))
+        return savedSelectionIDs;
+
+    savedSelectionIDs.clear();
+    auto data = saved();
+    if (data.isObject()) {
+        for (auto const& entry : data) {
+            auto key = entry.getKey();
+            if (!key) continue;
+            int id = 0;
+            auto parsed = std::from_chars(key->data(), key->data() + key->size(), id);
+            if (parsed.ec == std::errc{} && parsed.ptr == key->data() + key->size() &&
+                id != 0 && std::find(savedSelectionIDs.begin(), savedSelectionIDs.end(), id) ==
+                    savedSelectionIDs.end())
+                savedSelectionIDs.push_back(id);
+        }
+    }
+    savedSelectionIDsRead = now;
+    return savedSelectionIDs;
+}
+
 std::optional<Choice> choice(int id) {
     auto data = saved();
     auto k = std::to_string(id);
@@ -274,6 +306,7 @@ void store(Choice const& c) {
     );
     Mod::get()->setSavedValue("obs-selections", data);
     invalidate(c.id);
+    invalidateSavedSelectionIDs();
 }
 
 void clear(int id) {
@@ -281,6 +314,7 @@ void clear(int id) {
     data.erase(std::to_string(id));
     Mod::get()->setSavedValue("obs-selections", data);
     invalidate(id);
+    invalidateSavedSelectionIDs();
 }
 
 std::string manifestPath(int id) {
@@ -327,6 +361,26 @@ std::string originalPath(int id) {
 }
 
 Choice resolved(Choice c) {
+    // Resolve through Jukebox's live model first. This is the same Nongs/Song object
+    // Jukebox uses to decide what actually plays, avoiding a second interpretation
+    // of its manifest and filename rules.
+    if (auto nongs = jukebox::NongManager::get().getNongs(c.id)) {
+        if (auto found = nongs.value()->findSong(c.uid)) {
+            if (auto* song = found.value()) {
+                auto* metadata = song->metadata();
+                if (metadata) {
+                    c.name = metadata->name;
+                    c.offset = metadata->startOffset;
+                }
+                if (auto path = song->path()) c.path = path->string();
+                else c.path.clear();
+                return c;
+            }
+        }
+    }
+
+    // Retain manifest fallback for songs not yet registered by Jukebox (for example
+    // during an index/download transition).
     auto meta = find(manifest(c.id), c.uid, c.original);
     if (meta.isObject()) {
         c.name = meta["name"].asString().unwrapOr(c.name);
@@ -408,6 +462,27 @@ std::string download(Choice c, bool retry) {
 }
 
 Choice active(int id) {
+    // Ask Jukebox for the active Song rather than duplicating its manifest parser.
+    if (auto nongs = jukebox::NongManager::get().getNongs(id)) {
+        auto* song = nongs.value()->active();
+        if (song) {
+            auto* metadata = song->metadata();
+            Choice c{
+                id,
+                metadata ? metadata->startOffset : 0,
+                metadata ? metadata->uniqueID : "",
+                metadata ? metadata->name : "In-game song",
+                "",
+                nongs.value()->isDefaultActive()
+            };
+            if (auto path = song->path()) c.path = path->string();
+            if (c.original && (c.path.empty() || (files().known(c.path) && !exists(c.path))))
+                c.path = originalPath(id);
+            return c;
+        }
+    }
+
+    // Keep the manifest fallback if Jukebox has not initialized this ID yet.
     auto m = manifest(id);
     auto uid = m["active"].asString().unwrapOr("");
     auto v = find(m, uid);
@@ -440,6 +515,23 @@ CachedPlayback& forPlayback(int id) {
         if (value.obsReady) requests.erase(key(id, value.obs->uid));
     }
     return playback.insert_or_assign(id, std::move(value)).first->second;
+}
+
+std::optional<CachedPlayback> replacementForGamePath(std::string const& sourcePath) {
+    auto const wanted = normalizedMusicPath(sourcePath);
+    if (wanted.empty()) return std::nullopt;
+
+    std::optional<CachedPlayback> match;
+    for (int id : selectedIDs()) {
+        auto const& cached = forPlayback(id);
+        if (cached.normalizedGamePath != wanted || !cached.obs || cached.obs->path.empty())
+            continue;
+        // A game path can be shared by multiple IDs. Never choose between distinct
+        // saved Streamlabs selections without an unambiguous identity.
+        if (match) return std::nullopt;
+        match = cached;
+    }
+    return match;
 }
 
 // Not a WeakRef: assigning one that already holds an object repoints its controller without
@@ -800,6 +892,16 @@ void fill(Snapshot& state, LevelSongs const* songs, MusicSource const& source) {
             state.offset += (cached.obs->offset - cached.game.offset) / 1000.0;
             return;
         }
+    }
+
+    // The level's serialized song-ID list is not always the same set of IDs Jukebox
+    // exposes in its multi-song picker. Match against every saved Streamlabs selection
+    // using the active Game-song path as an independent identity.
+    if (auto selected = replacementForGamePath(source.path)) {
+        state.song = selected->obs->name;
+        state.path = selected->obs->path;
+        state.offset += (selected->obs->offset - selected->game.offset) / 1000.0;
+        return;
     }
 
     if (auto selected = uniqueReadyReplacement()) {
