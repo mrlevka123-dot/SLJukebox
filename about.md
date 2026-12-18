@@ -1,46 +1,28 @@
-# OBS Jukebox
+# SL Jukebox
 
-Play one song in Geometry Dash and a different one on your OBS stream. In Jukebox you pick a Game song and an OBS song for each level. OBS Jukebox sends the OBS song and the game's sound effects to OBS, so your viewers hear the OBS song while you hear the Game song.
+Play one song in Geometry Dash and send a different replacement song to Streamlabs Desktop. The Streamlabs output is built into the Geode mod on Windows and uses a separate Windows playback device.
 
-## You also need the OBS plugin
+## Setup
 
-This mod works only together with the OBS Jukebox plugin for OBS Studio, which adds a **GD Sounds** audio source to OBS.
+1. Install SL Jukebox through Geode, along with Jukebox 3.9.x and Node IDs.
+2. Enable **Streamlabs audio output** in SL Jukebox's Geode settings.
+3. Choose a Windows playback device for the Streamlabs output.
+4. In Streamlabs Desktop, add an **Audio Input Capture** source for the matching recording device.
 
-1. Download the setup for your system from the [releases page](https://github.com/navinor/OBSJukebox/releases) and run it with Geometry Dash and OBS closed. It installs the plugin, and this mod too if needed. The setup needs Jukebox 3.9.x.
-2. In OBS, add **GD Sounds** to your scene once (Sources, then +, then GD Sounds). On Windows, the setup can do this for you if you tick "Add GD Sounds to my existing OBS scenes".
-3. Turn off any other capture of Geometry Dash's audio in OBS, or viewers hear the game twice. Keep Audio Monitoring off for GD Sounds.
+For VB-AUDIO Virtual Cable, SL Jukebox plays to **CABLE Input** and Streamlabs captures **CABLE Output**. The cable is optional; another suitable separate playback/recording device can be used.
 
 ## Using it
 
-- In a level's Jukebox list, tick **Game** for the song you hear and **OBS** for the song your stream hears. Right-clicking a row also picks it for OBS.
-- In the pause menu, the **Game / OBS** button switches the volume sliders between the game and OBS.
-- GD Sounds shows what it is playing, or what it is waiting for, in its properties in OBS.
+- In a level's Jukebox list, select **Game** for the song Geometry Dash plays and **Streamlabs** for the replacement song sent to Streamlabs Desktop.
+- In the pause menu, the **Game / Streamlabs** button switches the volume sliders between those outputs.
+- The **Streamlabs audio output device** setting selects the Windows playback endpoint. Leave it empty to use the default Multimedia device.
 
-## Speedhack and pitch shifting
-
-OBS follows speedhacks up to 16x. When another mod pitch shifts the game's audio with FMOD's pitch shifter, OBS applies the same shifters in the same order. A different OBS song follows them too. Set **Pitch shift applies to** to **Just OBS** to hear the game at its normal pitch while OBS stays shifted. Sound effects then share one shift in OBS, taken from the first shifted effect playing.
-
-## Updates
-
-On Windows and macOS, the mod asks github.com once per launch whether a new OBS Jukebox is out, unless **Updates** is set to **Don't check**. The setting picks what happens next:
-
-- **Ask me**: a small panel on the main menu offers the update.
-- **Install when GD and OBS close**: the update installs the next time both are closed.
-- **Install right away**: GD closes, the update installs, and GD reopens. If OBS is open or GD isn't on the main menu, it waits until you close GD and OBS.
-
-The mod and the OBS plugin update together, and the updater never closes OBS. On Linux, a panel links to the releases page instead. If one version fails to update three times, the mod stops offering it and links to the releases page.
-
-The OBS plugin checks too, each time OBS starts. When the latest release needs a different Geometry Dash version, OBS asks once per required GD version whether to open the releases page, unless you are streaming or recording when the check finishes. GD Sounds' properties also link to it.
+The integrated Streamlabs output currently sends replacement music only; secondary music voices and sound effects are not mixed into it.
 
 ## Requirements
 
-- Windows, or a Mac with Apple Silicon (macOS 13 or later). Linux works only through Proton, with the experimental installer on the releases page.
-- Jukebox 3.9.x. With any other Jukebox version, OBS plays the same song as the game until OBS Jukebox supports that version.
-- Node IDs, from Geode's mod list. The setup does not install it.
-- 64-bit OBS Studio. The plugin is built against OBS 32. Run OBS as your normal user, not as administrator.
+- Windows, Geometry Dash 2.2091, and Geode 6.1.0 or newer in the 6.x series.
+- Jukebox 3.9.x and Node IDs.
+- Streamlabs Desktop and a separate playback/recording endpoint.
 
-## Credits
-
-[Jukebox](https://github.com/Fleeym/jukebox) by Fleeym (MIT license).
-
-Source code and bug reports: https://github.com/navinor/OBSJukebox
+Source code and bug reports: https://github.com/mrlevka123-dot/SLJukebox
