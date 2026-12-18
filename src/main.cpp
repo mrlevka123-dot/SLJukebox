@@ -203,7 +203,7 @@ static matjson::Value streamlabsLevelOffsets() {
 
     // Keep per-level timing when upgrading from the former OBS-branded setting key.
     auto legacy = Mod::get()->getSavedValue<matjson::Value>(
-        "streamlabs-level-offsets", matjson::Value::object()
+        "obs-level-offsets", matjson::Value::object()
     );
     if (legacy.isObject() && legacy.size() != 0) {
         Mod::get()->setSavedValue("streamlabs-level-offsets", legacy);
@@ -708,7 +708,8 @@ $on_mod(Loaded) {
     log::info("SL Jukebox resolver build: 1.3.4 (global Game-path fallback)");
     offset_setting::initialize();
     enabled = Mod::get()->getSettingValue<bool>("enabled");
-    pitchJustStreamlabs = Mod::get()->getSettingValue<std::string>("pitch-shift") == "Just Streamlabs";
+    auto pitchTarget = Mod::get()->getSettingValue<std::string>("pitch-shift");
+    pitchJustStreamlabs = pitchTarget == "Just Streamlabs" || pitchTarget == "Just OBS";
     audio_tap::enable(enabled);
 #ifdef _WIN32
     streamlabs_output::setOutputDevice(
