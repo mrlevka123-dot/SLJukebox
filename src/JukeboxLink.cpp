@@ -771,7 +771,7 @@ void fill(Snapshot& state, LevelSongs const* songs, MusicSource const& source) {
         unsigned matches = 0;
         for (int id : ids) {
             auto const& cached = forPlayback(id);
-            if (!cached.obs || !cached.obsReady || cached.obs->path.empty()) continue;
+            if (!cached.obs || cached.obs->path.empty()) continue;
             ++matches;
             if (matches == 1) selected = cached;
             else selected.reset();
@@ -794,7 +794,7 @@ void fill(Snapshot& state, LevelSongs const* songs, MusicSource const& source) {
     // Jukebox's canonical path while refusing to guess when multiple replacements fit.
     if (matched) {
         auto const& cached = forPlayback(*matched);
-        if (cached.obs && cached.obsReady && !cached.obs->path.empty()) {
+        if (cached.obs && !cached.obs->path.empty()) {
             state.song = cached.obs->name;
             state.path = cached.obs->path;
             state.offset += (cached.obs->offset - cached.game.offset) / 1000.0;
