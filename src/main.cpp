@@ -486,8 +486,7 @@ static bool sampleChannel(FMODAudioEngine* engine, int id, FMODMusic& music, GJB
             entry != play->m_gameState.m_songChannelStates.end()) {
             for (auto trigger :
                  {entry->second.m_songTriggerGameObject1, entry->second.m_songTriggerGameObject2})
-                if (trigger && trigger->m_soundID > 0)
-                    voice.source.extraIDs.push_back(trigger->m_soundID);
+                if (trigger) appendSongID(voice.source.extraIDs, trigger->m_soundID);
         }
     }
     out.channelID = id;
