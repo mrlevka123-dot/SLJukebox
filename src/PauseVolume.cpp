@@ -32,7 +32,6 @@ class $modify(StreamlabsJukeboxPauseVolume, PauseLayer) {
         Ref<CCSprite> musicIcon;
         Ref<CCSprite> effectsIcon;
         SliderCallback gameMusic;
-        SliderCallback gameEffects;
         ButtonSprite* button = nullptr;
     };
 
@@ -107,28 +106,22 @@ class $modify(StreamlabsJukeboxPauseVolume, PauseLayer) {
         if (fields->effectsIcon) fields->effectsIcon->setColor(color);
         auto audio = FMODAudioEngine::sharedEngine();
         fields->music->setValue(fields->streamlabs ? streamlabs_volume::music() : audio->getBackgroundMusicVolume());
-        fields->effects->setValue(fields->streamlabs ? streamlabs_volume::effects() : audio->m_sfxVolume);
+        // Streamlabs currently receives replacement music only; keep the effects slider on Game.
+        fields->effects->setValue(audio->m_sfxVolume);
+        fields->effects->setEnabled(!fields->streamlabs);
         fields->music->updateBar();
         fields->effects->updateBar();
-        // Game callbacks are saved on each switch to Streamlabs, so another mod's callback is restored.
-        // One set while in Streamlabs is dropped: it may forward to our handler and change the Streamlabs volume.
+        // Save the Game music callback on the first switch; restore it when switching back.
         if (fields->streamlabs) {
             fields->gameMusic =
                 retarget(fields->music, {this, menu_selector(StreamlabsJukeboxPauseVolume::onStreamlabsMusic)});
-            fields->gameEffects =
-                retarget(fields->effects, {this, menu_selector(StreamlabsJukeboxPauseVolume::onStreamlabsEffects)});
         }
         else {
             retarget(fields->music, fields->gameMusic);
-            retarget(fields->effects, fields->gameEffects);
         }
     }
 
     void onStreamlabsMusic(CCObject*) {
         streamlabs_volume::setMusic(m_fields->music->getValue());
-    }
-
-    void onStreamlabsEffects(CCObject*) {
-        streamlabs_volume::setEffects(m_fields->effects->getValue());
     }
 };
