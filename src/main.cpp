@@ -705,7 +705,7 @@ static void sampleMusicOutsideLevels() {
 }
 
 $on_mod(Loaded) {
-    log::info("SL Jukebox resolver build: 1.3.4 (global Game-path fallback)");
+    log::info("SL Jukebox build: 1.3.5 (Streamlabs terminology and song-ID routing)");
     offset_setting::initialize();
     enabled = Mod::get()->getSettingValue<bool>("enabled");
     auto pitchTarget = Mod::get()->getSettingValue<std::string>("pitch-shift");
@@ -745,8 +745,8 @@ $on_mod(Loaded) {
     selectOffsetLevel(nullptr);
     jukebox_link::initialize();
     settings(state);
-    if (!bridge().start()) log::error("OBS Jukebox could not open its OBS link.");
-    else log::info("OBS Jukebox native OBS link on loopback port {}", SONG_LINK_PORT);
+    if (!bridge().start()) log::error("SL Jukebox could not open its legacy audio-plugin link.");
+    else log::info("SL Jukebox legacy audio-plugin link on loopback port {}", SONG_LINK_PORT);
     publishSnapshot(state);
 }
 
