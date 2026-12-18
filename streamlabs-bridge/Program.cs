@@ -235,10 +235,12 @@ sealed class LocalBridge {
 
             Interlocked.Exchange(ref lastSongReceived, now);
             connected = true;
-            effectsVolume = SafeVolume(ReadSingle(data, 1292));
             var enabled = (ReadU32(data, 12) & 1) != 0;
-            if (newSession != 0 && enabled != captureEnabled) captureEnabled = enabled;
-            await BroadcastJsonAsync(new { type = "capture", enabled }, token);
+            var captureChanged = newGameSession || enabled != captureEnabled;
+            captureEnabled = enabled;
+            effectsVolume = enabled ? SafeVolume(ReadSingle(data, 1292)) : 0f;
+            if (captureChanged)
+                await BroadcastJsonAsync(new { type = "capture", enabled }, token);
 
             if (newGameSession || !wasConnected)
                 await SetStatusAsync(true, "Geometry Dash connected — synchronizing audio", token);
@@ -401,6 +403,10 @@ sealed class LocalBridge {
             data.Length != 60 + (int)frames * 8 || timestampRaw > long.MaxValue ||
             !ReadTag(data, data.Length, 44))
             return;
+
+        // Music is reconstructed from authenticated per-channel file selections below.
+        // Ignore the raw mixed music bus so the original in-game song is not doubled in Streamlabs.
+        if (stream == 1) return;
 
         var samples = new float[(int)frames * 2];
         for (var i = 0; i < samples.Length; i++) {
