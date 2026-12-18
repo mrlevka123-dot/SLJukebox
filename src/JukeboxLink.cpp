@@ -378,7 +378,7 @@ Choice resolved(Choice c) {
 }
 
 int songID(GJGameLevel* level) {
-    return level->m_songID > 0 ? level->m_songID : -level->m_audioTrack - 1;
+    return primarySongID(level->m_songID, level->m_audioTrack);
 }
 
 std::string normalizedMusicPath(std::string const& path) {
