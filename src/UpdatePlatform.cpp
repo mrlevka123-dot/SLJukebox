@@ -23,14 +23,16 @@ extern char** environ;
 
 namespace update_platform {
 #ifdef _WIN32
-bool obsRunning() {
+bool audioHostRunning() {
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snapshot == INVALID_HANDLE_VALUE) return false;
     PROCESSENTRY32W entry{sizeof entry};
     bool found = false;
     for (bool more = Process32FirstW(snapshot, &entry); more && !found;
          more = Process32NextW(snapshot, &entry))
-        found = _wcsicmp(entry.szExeFile, L"obs64.exe") == 0;
+        found = _wcsicmp(entry.szExeFile, L"obs64.exe") == 0 ||
+            _wcsicmp(entry.szExeFile, L"Streamlabs Desktop.exe") == 0 ||
+            _wcsicmp(entry.szExeFile, L"Streamlabs OBS.exe") == 0;
     CloseHandle(snapshot);
     return found;
 }
@@ -92,14 +94,17 @@ bool startSetup(
     return true;
 }
 #else
-bool obsRunning() {
+bool audioHostRunning() {
     int count = proc_listallpids(nullptr, 0);
     if (count <= 0) return false;
     std::vector<pid_t> pids(count + 32);
     count = proc_listallpids(pids.data(), static_cast<int>(pids.size() * sizeof(pid_t)));
     char name[2 * MAXCOMLEN + 1];
     for (int i = 0; i < count; ++i)
-        if (proc_name(pids[i], name, sizeof name) > 0 && std::strcmp(name, "OBS") == 0) return true;
+        if (proc_name(pids[i], name, sizeof name) > 0 &&
+            (std::strcmp(name, "OBS") == 0 || std::strcmp(name, "Streamlabs Desktop") == 0 ||
+             std::strcmp(name, "Streamlabs") == 0))
+            return true;
     return false;
 }
 
