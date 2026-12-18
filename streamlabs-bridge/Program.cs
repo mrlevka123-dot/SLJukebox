@@ -71,6 +71,18 @@ sealed class LocalBridge {
     private readonly Queue<AudioPacket> pending = new();
     private readonly object clientsLock = new();
     private readonly List<AudioClient> clients = [];
+    private readonly object songLock = new();
+    private readonly Dictionary<int, SongTrack> songs = [];
+    private float effectsVolume = 1f;
+
+    private sealed class SongTrack {
+        public string Path = "";
+        public int Epoch;
+        public bool Active, Playing, Looping;
+        public double Position, Rate = 1, Offset, LoopStart, LoopEnd;
+        public float Gain, Volume;
+        public long LastBroadcast;
+    }
     private readonly long[] lastEffectsReceived = new long[2];
     private readonly int[] effectsPorts = new int[2];
     private readonly Dictionary<long, long> probes = [];
@@ -88,6 +100,7 @@ sealed class LocalBridge {
     private long lastAudioReceived;
     private volatile bool connected;
     private volatile bool audioSeen;
+    private volatile bool captureEnabled = true;
     private volatile string status = "Waiting for Geometry Dash";
 
     public async Task RunAsync(CancellationToken token) {
@@ -103,6 +116,7 @@ sealed class LocalBridge {
         app.MapGet("/", async context => await ServeFile(context, "index.html"));
         app.MapGet("/pcm-worklet.js", async context => await ServeFile(context, "pcm-worklet.js"));
         app.MapGet("/health", () => Results.Ok(new { ok = true, status }));
+        app.MapGet("/song/{channel:int}", (int channel) => SongFileResult(channel));
 
         app.Map("/audio", async (HttpContext context) => {
             if (!context.WebSockets.IsWebSocketRequest) {
@@ -191,35 +205,158 @@ sealed class LocalBridge {
 
     private async Task HandleSongAsync(byte[] data, IPEndPoint from, long now, CancellationToken token) {
         RefreshKey();
-        if (key is null || ReadU32(data, 8) != 7 || ReadI32(data, 1312) != -1 ||
-            !ReadTag(data, data.Length, 1696))
+        if (key is null || ReadU32(data, 8) != 7 || !ReadTag(data, data.Length, 1696))
             return;
 
+        var channel = ReadI32(data, 1312);
+        if (channel < -1 || channel >= 64) return;
         var newSession = ReadU64(data, 1304);
         if (newSession == 0) return;
-        var newGameSession = session != newSession || gamePeer is null || gamePeer.Port != from.Port;
-        var wasConnected = connected;
-        if (newGameSession) {
-            session = newSession;
-            gamePeer = new IPEndPoint(from.Address, from.Port);
-            clock.Reset();
-            probes.Clear();
-            lock (queueLock) {
-                queues[0].Clear();
-                queues[1].Clear();
-                pending.Clear();
-                Array.Clear(effectsPorts, 0, effectsPorts.Length);
-                Array.Clear(lastEffectsReceived, 0, lastEffectsReceived.Length);
+
+        if (channel == -1) {
+            var newGameSession = session != newSession || gamePeer is null || gamePeer.Port != from.Port;
+            var wasConnected = connected;
+            if (newGameSession) {
+                session = newSession;
+                gamePeer = new IPEndPoint(from.Address, from.Port);
+                clock.Reset();
+                probes.Clear();
+                lock (queueLock) {
+                    queues[0].Clear();
+                    queues[1].Clear();
+                    pending.Clear();
+                    Array.Clear(effectsPorts, 0, effectsPorts.Length);
+                    Array.Clear(lastEffectsReceived, 0, lastEffectsReceived.Length);
+                }
+                lock (songLock) songs.Clear();
+                audioSeen = false;
+                await BroadcastJsonAsync(new { type = "songs-reset" }, token);
             }
-            audioSeen = false;
+
+            Interlocked.Exchange(ref lastSongReceived, now);
+            connected = true;
+            effectsVolume = SafeVolume(ReadSingle(data, 1292));
+            var enabled = (ReadU32(data, 12) & 1) != 0;
+            if (newSession != 0 && enabled != captureEnabled) captureEnabled = enabled;
+            await BroadcastJsonAsync(new { type = "capture", enabled }, token);
+
+            if (newGameSession || !wasConnected)
+                await SetStatusAsync(true, "Geometry Dash connected — synchronizing audio", token);
+            if (now - lastProbe >= 250_000_000)
+                await SendProbeAsync(now, token);
+            return;
         }
 
-        Interlocked.Exchange(ref lastSongReceived, now);
-        connected = true;
-        if (newGameSession || !wasConnected)
-            await SetStatusAsync(true, "Geometry Dash connected — synchronizing audio", token);
-        if (now - lastProbe >= 250_000_000)
-            await SendProbeAsync(now, token);
+        // Voice packets are accepted only after the authenticated global heartbeat establishes
+        // this Geometry Dash process and its UDP source port.
+        if (session != newSession || gamePeer is null || gamePeer.Port != from.Port)
+            return;
+
+        var flags = ReadU32(data, 12);
+        var path = ReadText(data, 264, 1024);
+        var extension = Path.GetExtension(path).ToLowerInvariant();
+        var supported = Path.IsPathRooted(path) && extension is
+            ".mp3" or ".ogg" or ".oga" or ".wav" or ".m4a" or ".mp4" or ".aac";
+        var available = supported && File.Exists(path);
+        var playing = available && (flags & 1) != 0 && (flags & 2) != 0;
+        var epoch = unchecked((int)ReadU32(data, 16));
+        var position = SafeDouble(ReadDouble(data, 24), 0);
+        var rate = Math.Clamp(SafeDouble(ReadDouble(data, 32), 1), 0.05, 8.0);
+        var offset = SafeDouble(ReadDouble(data, 40), 0);
+        var gain = SafeVolume(ReadSingle(data, 1316));
+        var volume = SafeVolume(ReadSingle(data, 1288));
+        var looping = (flags & 4) != 0;
+        var loopStart = Math.Max(0, SafeDouble(ReadDouble(data, 1420), 0));
+        var loopEnd = Math.Max(0, SafeDouble(ReadDouble(data, 1428), 0));
+        var shouldBroadcast = false;
+
+        lock (songLock) {
+            if (!songs.TryGetValue(channel, out var track)) {
+                track = new SongTrack();
+                songs[channel] = track;
+            }
+            shouldBroadcast = track.Path != path || track.Epoch != epoch ||
+                track.Playing != playing || track.Active != available ||
+                track.Looping != looping || Math.Abs(track.Gain - gain) > 0.01f ||
+                Math.Abs(track.Volume - volume) > 0.01f ||
+                now - track.LastBroadcast >= 150_000_000;
+
+            track.Path = path;
+            track.Epoch = epoch;
+            track.Active = available;
+            track.Playing = playing;
+            track.Looping = looping;
+            track.Position = position;
+            track.Rate = rate;
+            track.Offset = offset;
+            track.Gain = gain;
+            track.Volume = volume;
+            track.LoopStart = loopStart;
+            track.LoopEnd = loopEnd;
+            if (shouldBroadcast) track.LastBroadcast = now;
+        }
+
+        if (shouldBroadcast) {
+            await BroadcastJsonAsync(new {
+                type = "song",
+                channel,
+                epoch,
+                active = available,
+                playing,
+                url = available ? $"/song/{channel}?v={epoch}" : "",
+                position,
+                rate,
+                offset,
+                gain,
+                volume,
+                looping,
+                loopStart,
+                loopEnd,
+                name = ReadText(data, 168, 96)
+            }, token);
+        }
+    }
+
+    private IResult SongFileResult(int channel) {
+        string path;
+        lock (songLock) {
+            if (!songs.TryGetValue(channel, out var track) || !track.Active ||
+                string.IsNullOrEmpty(track.Path))
+                return Results.NotFound();
+            path = track.Path;
+        }
+        if (!Path.IsPathRooted(path) || !File.Exists(path)) return Results.NotFound();
+        var contentType = Path.GetExtension(path).ToLowerInvariant() switch {
+            ".mp3" => "audio/mpeg",
+            ".ogg" or ".oga" => "audio/ogg",
+            ".wav" => "audio/wav",
+            ".m4a" or ".mp4" => "audio/mp4",
+            ".aac" => "audio/aac",
+            _ => "application/octet-stream"
+        };
+        return Results.File(path, contentType, enableRangeProcessing: true);
+    }
+
+    private Task BroadcastJsonAsync(object message, CancellationToken token) =>
+        BroadcastAsync(JsonSerializer.SerializeToUtf8Bytes(message), WebSocketMessageType.Text, token);
+
+    private static float SafeVolume(float value) =>
+        float.IsFinite(value) ? Math.Clamp(value, 0f, 1f) : 0f;
+
+    private static double SafeDouble(double value, double fallback) =>
+        double.IsFinite(value) ? value : fallback;
+
+    private static float ReadSingle(byte[] data, int offset) =>
+        BitConverter.Int32BitsToSingle(ReadI32(data, offset));
+
+    private static double ReadDouble(byte[] data, int offset) =>
+        BitConverter.Int64BitsToDouble(BinaryPrimitives.ReadInt64LittleEndian(data.AsSpan(offset, 8)));
+
+    private static string ReadText(byte[] data, int offset, int length) {
+        var bytes = data.AsSpan(offset, length);
+        var end = bytes.IndexOf((byte)0);
+        if (end >= 0) bytes = bytes[..end];
+        return Encoding.UTF8.GetString(bytes);
     }
 
     private void HandleClockReply(byte[] data, IPEndPoint from, long now) {
@@ -334,12 +471,15 @@ sealed class LocalBridge {
 
     private float[] MixBlock(long timestamp) {
         var output = new float[FramesPerBlock * 2];
-        MixStream(1, timestamp, output);
+        // Music is rendered from the per-channel files selected by the Jukebox "OBS" controls.
+        // Stream 0 remains the captured SFX bus; stream 1 would duplicate the original game song.
         MixStream(0, timestamp, output);
         return output;
     }
 
     private void MixStream(int stream, long timestamp, float[] output) {
+        var gain = stream == 0 ? SafeVolume(Volatile.Read(ref effectsVolume)) : 0f;
+        if (gain <= 0f) return;
         lock (queueLock) {
             var queue = queues[stream];
             for (var frame = 0; frame < FramesPerBlock; frame++) {
@@ -356,7 +496,7 @@ sealed class LocalBridge {
                     for (var channel = 0; channel < 2; channel++) {
                         var from = packet.Samples[a * 2 + channel];
                         var to = packet.Samples[b * 2 + channel];
-                        output[frame * 2 + channel] += (float)(from + (to - from) * blend);
+                        output[frame * 2 + channel] += (float)(from + (to - from) * blend) * gain;
                     }
                     break;
                 }
@@ -390,6 +530,8 @@ sealed class LocalBridge {
             if (connected && now - Interlocked.Read(ref lastSongReceived) > 1_000_000_000) {
                 connected = false;
                 audioSeen = false;
+                lock (songLock) songs.Clear();
+                await BroadcastJsonAsync(new { type = "songs-reset" }, token);
                 await SetStatusAsync(false, "Waiting for Geometry Dash", token);
             }
             else if (audioSeen && now - Interlocked.Read(ref lastAudioReceived) > 500_000_000) {
