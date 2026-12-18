@@ -6,8 +6,6 @@
 #include <Geode/utils/Keyboard.hpp>
 #include <jukebox/ui/list/nong_cell.hpp>
 #include <jukebox/ui/list/nong_list.hpp>
-#include <jukebox/managers/nong_manager.hpp>
-#include <jukebox/nong/nong.hpp>
 #include <jukebox/events/song_download_finished.hpp>
 #include <jukebox/events/song_download_failed.hpp>
 #include <jukebox/events/nong_deleted.hpp>
@@ -361,26 +359,6 @@ std::string originalPath(int id) {
 }
 
 Choice resolved(Choice c) {
-    // Resolve through Jukebox's live model first. This is the same Nongs/Song object
-    // Jukebox uses to decide what actually plays, avoiding a second interpretation
-    // of its manifest and filename rules.
-    if (auto nongs = jukebox::NongManager::get().getNongs(c.id)) {
-        if (auto found = nongs.value()->findSong(c.uid)) {
-            if (auto* song = found.value()) {
-                auto* metadata = song->metadata();
-                if (metadata) {
-                    c.name = metadata->name;
-                    c.offset = metadata->startOffset;
-                }
-                if (auto path = song->path()) c.path = path->string();
-                else c.path.clear();
-                return c;
-            }
-        }
-    }
-
-    // Retain manifest fallback for songs not yet registered by Jukebox (for example
-    // during an index/download transition).
     auto meta = find(manifest(c.id), c.uid, c.original);
     if (meta.isObject()) {
         c.name = meta["name"].asString().unwrapOr(c.name);
@@ -462,27 +440,6 @@ std::string download(Choice c, bool retry) {
 }
 
 Choice active(int id) {
-    // Ask Jukebox for the active Song rather than duplicating its manifest parser.
-    if (auto nongs = jukebox::NongManager::get().getNongs(id)) {
-        auto* song = nongs.value()->active();
-        if (song) {
-            auto* metadata = song->metadata();
-            Choice c{
-                id,
-                metadata ? metadata->startOffset : 0,
-                metadata ? metadata->uniqueID : "",
-                metadata ? metadata->name : "In-game song",
-                "",
-                nongs.value()->isDefaultActive()
-            };
-            if (auto path = song->path()) c.path = path->string();
-            if (c.original && (c.path.empty() || (files().known(c.path) && !exists(c.path))))
-                c.path = originalPath(id);
-            return c;
-        }
-    }
-
-    // Keep the manifest fallback if Jukebox has not initialized this ID yet.
     auto m = manifest(id);
     auto uid = m["active"].asString().unwrapOr("");
     auto v = find(m, uid);
