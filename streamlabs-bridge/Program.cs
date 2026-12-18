@@ -273,7 +273,7 @@ sealed class LocalBridge {
 
         var flags = ReadU32(data, 12);
         var path = ReadText(data, 264, 1024);
-        var name;
+        var name = ReadText(data, 168, 96);
         var extension = Path.GetExtension(path).ToLowerInvariant();
         var supported = Path.IsPathRooted(path) && extension is
             ".mp3" or ".ogg" or ".oga" or ".wav" or ".m4a" or ".mp4" or ".aac";
@@ -295,7 +295,7 @@ sealed class LocalBridge {
                 track = new SongTrack();
                 songs[channel] = track;
             }
-            shouldBroadcast = track.Path != path || track.Epoch != epoch ||
+            shouldBroadcast = track.Path != path || track.Name != name || track.Epoch != epoch ||
                 track.Playing != playing || track.Active != available ||
                 track.Looping != looping || Math.Abs(track.Gain - gain) > 0.01f ||
                 Math.Abs(track.Volume - volume) > 0.01f ||
