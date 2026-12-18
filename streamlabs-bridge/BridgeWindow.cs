@@ -40,8 +40,8 @@ public sealed class BridgeWindow : Form
     {
         Text = "Streamlabs Jukebox Bridge";
         StartPosition = FormStartPosition.CenterScreen;
-        MinimumSize = new Size(700, 610);
-        Size = new Size(820, 650);
+        MinimumSize = new Size(720, 650);
+        Size = new Size(860, 700);
         BackColor = Page;
         ForeColor = MainText;
         Font = new Font("Segoe UI", 9F);
@@ -69,7 +69,7 @@ public sealed class BridgeWindow : Form
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 72));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 62));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 98));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 112));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 82));
         Controls.Add(root);
 
@@ -133,37 +133,26 @@ public sealed class BridgeWindow : Form
         summary.Resize += (_, _) => _overall.Location = new Point(Math.Max(15, summary.ClientSize.Width - _overall.PreferredWidth - 16), 19);
         root.Controls.Add(summary, 0, 1);
 
-        var statusPanel = new Panel
+        var statusPanel = new TableLayoutPanel
         {
-            Dock = DockStyle.Fill,
-            BackColor = Surface,
-            Padding = new Padding(16, 13, 16, 10),
-            Margin = new Padding(0, 16, 0, 0)
+            Dock = DockStyle.Fill, BackColor = Surface,
+            Padding = new Padding(16, 12, 16, 8),
+            Margin = new Padding(0, 16, 0, 0), ColumnCount = 1, RowCount = 4
         };
+        statusPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        statusPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
+        for (var i = 0; i < 3; i++)
+            statusPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 33.333F));
         var heading = new Label
         {
-            Text = "SETUP STATUS",
-            Font = new Font("Segoe UI", 8F, FontStyle.Bold),
-            ForeColor = MutedText,
-            AutoSize = true,
-            Location = new Point(16, 12)
+            Text = "SETUP STATUS", Font = new Font("Segoe UI", 8F, FontStyle.Bold),
+            ForeColor = MutedText, Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft
         };
-        statusPanel.Controls.Add(heading);
-        AddStatusRow(statusPanel, 43, "Geometry Dash", _connectionValue, _connectionDetail);
-        AddSeparator(statusPanel, 96);
-        AddStatusRow(statusPanel, 109, "Audio capture", _audioValue, _audioDetail);
-        AddSeparator(statusPanel, 162);
-        AddStatusRow(statusPanel, 175, "Streamlabs song", _songValue, _songDetail);
-        statusPanel.Resize += (_, _) =>
-        {
-            foreach (Control control in statusPanel.Controls)
-            {
-                if (control.Tag is string tag && tag == "status-value")
-                    control.Left = Math.Max(190, statusPanel.ClientSize.Width - control.Width - 17);
-                else if (control.Tag is string detailTag && detailTag == "status-detail")
-                    control.Width = Math.Max(170, statusPanel.ClientSize.Width - control.Left - 145);
-            }
-        };
+        statusPanel.Controls.Add(heading, 0, 0);
+        AddStatusRow(statusPanel, "Geometry Dash", _connectionValue, _connectionDetail);
+        AddStatusRow(statusPanel, "Audio capture", _audioValue, _audioDetail);
+        AddStatusRow(statusPanel, "Streamlabs song", _songValue, _songDetail);
         root.Controls.Add(statusPanel, 0, 2);
 
         var notePanel = new Panel { Dock = DockStyle.Fill, BackColor = Page, Padding = new Padding(0, 11, 0, 0) };
@@ -228,39 +217,40 @@ public sealed class BridgeWindow : Form
         _footer.Text = "Streamer Safe Mode is on · waiting for the local service";
     }
 
-    private static void AddStatusRow(Panel parent, int y, string title, Label value, Label detail)
+    private static void AddStatusRow(TableLayoutPanel parent, string title, Label value, Label detail)
     {
+        var row = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, BackColor = Surface, ColumnCount = 2, RowCount = 2,
+            Margin = new Padding(0), Padding = new Padding(0, 4, 0, 4)
+        };
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 68));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 32));
+        row.RowStyles.Add(new RowStyle(SizeType.Percent, 52));
+        row.RowStyles.Add(new RowStyle(SizeType.Percent, 48));
         var name = new Label
         {
-            Text = title,
-            Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold),
-            ForeColor = MainText,
-            AutoSize = true,
-            Location = new Point(16, y)
+            Text = title, Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold),
+            ForeColor = MainText, Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.BottomLeft, AutoEllipsis = true
         };
         detail.Font = new Font("Segoe UI", 8F);
         detail.ForeColor = MutedText;
+        detail.Dock = DockStyle.Fill;
         detail.AutoSize = false;
-        detail.Location = new Point(16, y + 22);
-        detail.Size = new Size(430, 20);
+        detail.TextAlign = ContentAlignment.TopLeft;
+        detail.AutoEllipsis = true;
         value.Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold);
         value.ForeColor = MainText;
-        value.AutoSize = true;
-        value.Tag = "status-value";
-        value.Location = new Point(490, y + 4);
-        detail.Tag = "status-detail";
-        parent.Controls.AddRange(new Control[] { name, detail, value });
-    }
-
-    private static void AddSeparator(Panel parent, int y)
-    {
-        parent.Controls.Add(new Panel
-        {
-            BackColor = Line,
-            Location = new Point(16, y),
-            Size = new Size(620, 1),
-            Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top
-        });
+        value.Dock = DockStyle.Fill;
+        value.AutoSize = false;
+        value.TextAlign = ContentAlignment.MiddleRight;
+        value.AutoEllipsis = true;
+        row.Controls.Add(name, 0, 0);
+        row.Controls.Add(detail, 0, 1);
+        row.Controls.Add(value, 1, 0);
+        row.SetRowSpan(value, 2);
+        parent.Controls.Add(row);
     }
 
     private static Button CreateButton(string text, Action action, bool primary = false)
