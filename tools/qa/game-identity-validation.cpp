@@ -73,6 +73,10 @@ int main() {
         "ambiguous legacy values are not assigned to an unrelated level"
     );
 
+    check(primarySongID(123, 19) == 123, "positive explicit song ID is preserved");
+    check(primarySongID(-3000, 19) == -3000, "negative explicit song ID is preserved");
+    check(primarySongID(0, 19) == -20, "built-in audio track maps to its negative Jukebox ID");
+
     auto ids = levelSongIDs(-1, "123,456,123,-2,0,invalid,12oops,2147483648,");
     check(
         ids == std::vector<int>({-1, 123, 456, -2}),
