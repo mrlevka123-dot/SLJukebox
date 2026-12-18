@@ -1,7 +1,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/FMODAudioEngine.hpp>
 #include "AudioTap.hpp"
-#include "ObsVolume.hpp"
+#include "StreamlabsVolume.hpp"
 
 using namespace geode::prelude;
 
@@ -13,7 +13,7 @@ class $modify(SeparateSongEffectsPlayback, FMODAudioEngine) {
         int uniqueID, float minInterval, int sfxGroup
     ) {
         bool const capture =
-            separate_song::audio_tap::enabled() && separate_song::obs_volume::effects() > 0.f;
+            separate_song::audio_tap::enabled() && separate_song::streamlabs_volume::effects() > 0.f;
         float const saved = m_sfxVolume;
         if (capture && saved <= 0.f) m_sfxVolume = 1.f;
         auto id = FMODAudioEngine::playEffectAdvanced(
