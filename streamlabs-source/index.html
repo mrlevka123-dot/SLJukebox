@@ -41,6 +41,100 @@
       let player;
       let retry = 500;
       let stopped = false;
+      let captureEnabled = true;
+      const tracks = new Map();
+      const pendingSongs = new Map();
+
+      function ensureTrack(channel) {
+        let track = tracks.get(channel);
+        if (track) return track;
+        const audio = new Audio();
+        audio.preload = "auto";
+        audio.crossOrigin = "anonymous";
+        const source = context.createMediaElementSource(audio);
+        const gain = context.createGain();
+        source.connect(gain);
+        gain.connect(context.destination);
+        track = { audio, gain, source, epoch: null, url: "", state: null };
+        audio.addEventListener("loadedmetadata", () => syncTrack(track));
+        audio.addEventListener("timeupdate", () => {
+          const s = track.state;
+          if (s && s.looping && s.loopEnd > s.loopStart &&
+              audio.currentTime >= s.loopEnd)
+            audio.currentTime = s.loopStart;
+        });
+        tracks.set(channel, track);
+        return track;
+      }
+
+      function syncTrack(track) {
+        const s = track.state;
+        if (!s || !track.audio) return;
+        const audio = track.audio;
+        const target = Math.max(0, Number(s.position || 0) + Number(s.offset || 0));
+        const volume = Math.max(0, Math.min(1, Number(s.volume || 0) * Number(s.gain || 0)));
+        track.gain.gain.setTargetAtTime(volume, context.currentTime, 0.025);
+        audio.playbackRate = Math.max(0.05, Math.min(8, Number(s.rate || 1)));
+        audio.loop = !!s.looping && !(s.loopEnd > s.loopStart);
+        if (!s.active || !captureEnabled || !s.playing) {
+          audio.pause();
+          return;
+        }
+        if (audio.readyState >= 1 && Math.abs(audio.currentTime - target) > 0.18) {
+          try { audio.currentTime = target; } catch (_) {}
+        }
+        if (audio.paused) {
+          audio.play().catch(error => {
+            setStatus("error", "Song playback is blocked — click Enable audio");
+            enableButton.hidden = false;
+            console.warn("Streamlabs Jukebox song playback:", error);
+          });
+        }
+      }
+
+      function applySong(message) {
+        if (message.type === "songs-reset") {
+          for (const track of tracks.values()) {
+            track.audio.pause();
+            track.audio.removeAttribute("src");
+            track.audio.load();
+            track.gain.gain.setValueAtTime(0, context ? context.currentTime : 0);
+          }
+          tracks.clear();
+          pendingSongs.clear();
+          return;
+        }
+        if (message.type === "capture") {
+          captureEnabled = !!message.enabled;
+          for (const track of tracks.values()) syncTrack(track);
+          return;
+        }
+        if (message.type !== "song") return;
+        pendingSongs.set(message.channel, message);
+        if (!context) return;
+        const track = ensureTrack(message.channel);
+        track.state = message;
+        if (!message.active) {
+          track.audio.pause();
+          track.audio.removeAttribute("src");
+          track.audio.load();
+          track.url = "";
+          track.epoch = message.epoch;
+          return;
+        }
+        if (track.epoch !== message.epoch || track.url !== message.url) {
+          track.audio.pause();
+          track.epoch = message.epoch;
+          track.url = message.url;
+          track.audio.src = message.url;
+          track.audio.load();
+        }
+        syncTrack(track);
+      }
+
+      function applyPendingSongs() {
+        for (const state of pendingSongs.values()) applySong(state);
+      }
 
       async function startAudio() {
         if (!context)
@@ -62,6 +156,7 @@
           throw new Error("Click Enable audio in the Browser Source to allow playback");
         }
         enableButton.hidden = true;
+        applyPendingSongs();
       }
 
       function connect() {
@@ -90,6 +185,8 @@
                 setStatus(message.connected ? "connected" : "connecting",
                   message.message || (message.connected ? "Connected" : "Waiting for Geometry Dash"));
               }
+              else if (message.type === "song" || message.type === "songs-reset" ||
+                       message.type === "capture") applySong(message);
             } catch (_) {}
             return;
           }
@@ -101,6 +198,7 @@
         };
         socket.onerror = () => setStatus("error", "Audio bridge connection failed");
         socket.onclose = () => {
+          for (const track of tracks.values()) track.audio.pause();
           if (stopped) return;
           setStatus("connecting", "Audio bridge disconnected — reconnecting…");
           setTimeout(connect, retry);
@@ -120,6 +218,7 @@
       window.addEventListener("beforeunload", () => {
         stopped = true;
         if (socket) socket.close();
+        for (const track of tracks.values()) track.audio.pause();
         if (context) context.close();
       });
       connect();
