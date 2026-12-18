@@ -50,7 +50,7 @@ std::optional<std::array<uint8_t, 65>> parsePublicKeyHex(std::string_view hex);
 std::wstring quoteWindowsArgument(std::wstring_view argument);
 
 inline constexpr char const* MODE_ASK = "Ask me";
-inline constexpr char const* MODE_AFTER_CLOSE = "Install when GD and OBS close";
+inline constexpr char const* MODE_AFTER_CLOSE = "Install when GD and Streamlabs close";
 inline constexpr char const* MODE_NOW = "Install right away";
 inline constexpr char const* MODE_OFF = "Don't check";
 enum class Mode {
@@ -128,7 +128,7 @@ struct OfferInput {
     Mode mode = Mode::Ask;
     Platform platform = Platform::Other;
     Version running, latest;
-    bool hasEntry = false, obsRunning = false, onMainMenu = false;
+    bool hasEntry = false, audioHostRunning = false, onMainMenu = false;
     Saved saved;
 };
 

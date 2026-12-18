@@ -4,8 +4,8 @@
 #include <vector>
 
 namespace update_platform {
-// Any process named obs64.exe (Windows) or OBS (macOS), from any path.
-bool obsRunning();
+// Any supported desktop audio host process, from any path.
+bool audioHostRunning();
 // An update setup holds its lock.
 bool setupWaiting();
 bool underWine();

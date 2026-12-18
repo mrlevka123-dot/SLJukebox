@@ -13,6 +13,8 @@
 #include <jukebox/events/song_state_changed.hpp>
 #include <jukebox/events/indexes_loaded.hpp>
 #include <unordered_map>
+#include <unordered_set>
+#include <charconv>
 #include <chrono>
 #include <filesystem>
 #include <cctype>
@@ -45,17 +47,23 @@ std::unordered_map<std::string, Request> requests;
 std::unordered_map<std::string, Choice> addedSongs;
 
 struct CachedPlayback {
-    std::optional<Choice> obs;
+    std::optional<Choice> streamlabs;
     Choice game;
     std::string normalizedGamePath;
-    bool obsReady = false;
+    bool streamlabsReady = false;
     Clock::time_point read{};
 };
 
 std::unordered_map<int, CachedPlayback> playback;
+std::vector<int> savedSelectionIDs;
+Clock::time_point savedSelectionIDsRead{};
 
 void invalidate(int id) {
     playback.erase(id);
+}
+
+void invalidateSavedSelectionIDs() {
+    savedSelectionIDsRead = {};
 }
 
 struct CellAccess : jukebox::NongCell {
@@ -94,8 +102,8 @@ struct UIAccess : jukebox::NongCellUI {
     }
 };
 
-// Rows where Jukebox hides its Game button (e.g. "Download nongs") get no OBS checkbox
-// and can't be picked for OBS by right-click.
+// Rows where Jukebox hides its Game button (e.g. "Download nongs") get no Streamlabs checkbox
+// and can't be picked for Streamlabs by right-click.
 bool gameButtonShown(jukebox::NongCellUI* ui) {
     auto gameCheck = UIAccess::selected(ui);
     return gameCheck && gameCheck->isVisible();
@@ -231,7 +239,7 @@ bool cellLayoutMatches() {
         bool ok = version.getMajor() == built.getMajor() && version.getMinor() == built.getMinor();
         if (!ok)
             log::warn(
-                "Jukebox {} is not {}.{}.x; OBS Jukebox integration is disabled",
+                "Jukebox {} is not {}.{}.x; Streamlabs selection integration is disabled",
                 version.toVString(),
                 built.getMajor(),
                 built.getMinor()
@@ -246,7 +254,46 @@ std::string key(int id, std::string const& uid) {
 }
 
 matjson::Value saved() {
-    return Mod::get()->getSavedValue<matjson::Value>("obs-selections", matjson::Value::object());
+    auto current = Mod::get()->getSavedValue<matjson::Value>(
+        "streamlabs-selections", matjson::Value::object()
+    );
+    if (current.isObject() && current.size() != 0) return current;
+
+    // Preserve existing row selections when upgrading from the older mod version.
+    auto legacy = Mod::get()->getSavedValue<matjson::Value>(
+        "obs-selections", matjson::Value::object()
+    );
+    if (legacy.isObject() && legacy.size() != 0) {
+        Mod::get()->setSavedValue("streamlabs-selections", legacy);
+        // Clear the migrated key so a later intentional empty selection stays empty.
+        Mod::get()->setSavedValue("obs-selections", matjson::Value::object());
+        return legacy;
+    }
+    return current.isObject() ? current : matjson::Value::object();
+}
+
+std::vector<int> const& selectedIDs() {
+    auto now = Clock::now();
+    if (savedSelectionIDsRead != Clock::time_point{} &&
+        now - savedSelectionIDsRead < std::chrono::seconds(1))
+        return savedSelectionIDs;
+
+    savedSelectionIDs.clear();
+    auto data = saved();
+    if (data.isObject()) {
+        for (auto const& entry : data) {
+            auto key = entry.getKey();
+            if (!key) continue;
+            int id = 0;
+            auto parsed = std::from_chars(key->data(), key->data() + key->size(), id);
+            if (parsed.ec == std::errc{} && parsed.ptr == key->data() + key->size() &&
+                id != 0 && std::find(savedSelectionIDs.begin(), savedSelectionIDs.end(), id) ==
+                    savedSelectionIDs.end())
+                savedSelectionIDs.push_back(id);
+        }
+    }
+    savedSelectionIDsRead = now;
+    return savedSelectionIDs;
 }
 
 std::optional<Choice> choice(int id) {
@@ -258,7 +305,7 @@ std::optional<Choice> choice(int id) {
         id,
         static_cast<int>(v["offset"].asInt().unwrapOr(0)),
         v["uid"].asString().unwrapOr(""),
-        v["name"].asString().unwrapOr("OBS song"),
+        v["name"].asString().unwrapOr("Streamlabs song"),
         v["path"].asString().unwrapOr(""),
         v["original"].asBool().unwrapOr(false)
     };
@@ -271,15 +318,17 @@ void store(Choice const& c) {
     data[std::to_string(c.id)] = matjson::makeObject(
         {{"uid", c.uid}, {"name", c.name}, {"path", c.path}, {"offset", c.offset}, {"original", c.original}}
     );
-    Mod::get()->setSavedValue("obs-selections", data);
+    Mod::get()->setSavedValue("streamlabs-selections", data);
     invalidate(c.id);
+    invalidateSavedSelectionIDs();
 }
 
 void clear(int id) {
     auto data = saved();
     data.erase(std::to_string(id));
-    Mod::get()->setSavedValue("obs-selections", data);
+    Mod::get()->setSavedValue("streamlabs-selections", data);
     invalidate(id);
+    invalidateSavedSelectionIDs();
 }
 
 std::string manifestPath(int id) {
@@ -344,7 +393,7 @@ Choice resolved(Choice c) {
 }
 
 int songID(GJGameLevel* level) {
-    return level->m_songID > 0 ? level->m_songID : -level->m_audioTrack - 1;
+    return primarySongID(level->m_songID, level->m_audioTrack);
 }
 
 std::string normalizedMusicPath(std::string const& path) {
@@ -352,7 +401,11 @@ std::string normalizedMusicPath(std::string const& path) {
     static std::unordered_map<std::string, std::string> normalized;
     if (auto found = normalized.find(path); found != normalized.end()) return found->second;
     if (normalized.size() >= 4096) normalized.clear();
-    auto full = CCFileUtils::get()->fullPathForFilename(path.c_str(), false);
+    // FMOD frequently reports an absolute path for built-in Resources tracks.
+    // Passing that through the search-path resolver can produce a different result
+    // from the absolute Jukebox manifest path, so normalize absolute paths directly.
+    auto full = std::filesystem::path(path).is_absolute() ?
+        path : CCFileUtils::get()->fullPathForFilename(path.c_str(), false);
     auto file = utf8Path(full);
     if (!file) return {};
     // asp's lexicallyNormal rewrites drive-relative and UNC paths, which would merge distinct songs.
@@ -386,7 +439,7 @@ std::string download(Choice c, bool retry) {
     if (request.pending) request = {false, "Download timed out.\nSelect the song to retry."};
     if (!request.error.empty() && !retry) return request.error;
     request = {true, "", Clock::now()};
-    log::info("OBS song cache miss: {} ({})", c.name, c.uid);
+    log::info("Streamlabs song cache miss: {} ({})", c.name, c.uid);
     if (c.original && c.id > 0) MusicDownloadManager::sharedState()->downloadSong(c.id);
     else if (c.original) request = {false, "Original song file missing."};
     else if ([&] {
@@ -397,11 +450,11 @@ std::string download(Choice c, bool retry) {
                  return false;
              }())
         request = {false, "Song file missing.\nPick another file in Jukebox."};
-    // Jukebox makes every song it downloads GD's active song, so fetching the OBS song would switch
+    // Jukebox makes every song it downloads GD's active song, so fetching the Streamlabs song would switch
     // the game's audio.
     else
         request = {
-            false, "OBS song not downloaded.\nDownload it in Jukebox, then re-pick your Game song."
+            false, "Streamlabs song not downloaded.\nDownload it in Jukebox, then re-pick your Game song."
         };
     return requests[k].error;
 }
@@ -434,11 +487,31 @@ CachedPlayback& forPlayback(int id) {
     value.game = active(id);
     value.normalizedGamePath = normalizedMusicPath(value.game.path);
     if (auto picked = choice(id)) {
-        value.obs = resolved(*picked);
-        value.obsReady = exists(value.obs->path);
-        if (value.obsReady) requests.erase(key(id, value.obs->uid));
+        value.streamlabs = resolved(*picked);
+        value.streamlabsReady = exists(value.streamlabs->path);
+        if (value.streamlabsReady) requests.erase(key(id, value.streamlabs->uid));
     }
     return playback.insert_or_assign(id, std::move(value)).first->second;
+}
+
+std::optional<CachedPlayback> replacementForGamePath(std::string const& sourcePath) {
+    auto const wanted = normalizedMusicPath(sourcePath);
+    if (wanted.empty()) return std::nullopt;
+
+    // Reuse the path identity matcher tested independently from the level's IDs.
+    // These are all saved Streamlabs selections, not just this level's serialized IDs.
+    std::vector<MusicCandidate> candidates;
+    for (int id : selectedIDs()) {
+        auto const& cached = forPlayback(id);
+        if (cached.streamlabs && !cached.streamlabs->path.empty() && !cached.normalizedGamePath.empty())
+            candidates.push_back({id, cached.normalizedGamePath});
+    }
+    auto matched = songForPath(wanted, candidates);
+    if (!matched) return std::nullopt;
+
+    auto const& selected = forPlayback(*matched);
+    if (!selected.streamlabs || selected.streamlabs->path.empty()) return std::nullopt;
+    return selected;
 }
 
 // Not a WeakRef: assigning one that already holds an object repoints its controller without
@@ -496,7 +569,7 @@ std::vector<jukebox::NongCell*> cells(CCNode* list) {
 
 void select(jukebox::NongCell* cell);
 
-class OBSRowControl : public CCNode {
+class StreamlabsRowControl : public CCNode {
     jukebox::NongCell* m_cell = nullptr;
     Ref<CCMenuItemSpriteExtra> m_checkbox;
     CCSprite* m_sprite = nullptr;
@@ -505,8 +578,8 @@ class OBSRowControl : public CCNode {
     bool m_checked = false;
 
 public:
-    static OBSRowControl* create(jukebox::NongCell* cell) {
-        auto control = new OBSRowControl();
+    static StreamlabsRowControl* create(jukebox::NongCell* cell) {
+        auto control = new StreamlabsRowControl();
         if (!control->init()) {
             delete control;
             return nullptr;
@@ -518,7 +591,7 @@ public:
         control->m_sprite = CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
         control->m_sprite->setScale(.7f);
         control->m_checkbox = CCMenuItemSpriteExtra::create(
-            control->m_sprite, control, menu_selector(OBSRowControl::onSelect)
+            control->m_sprite, control, menu_selector(StreamlabsRowControl::onSelect)
         );
         control->m_checkbox->setID("checkbox"_spr);
         control->m_checkbox->setContentSize({30.f, 30.f});
@@ -619,9 +692,9 @@ void paint(jukebox::NongCell* cell) {
     bool checked = false;
     if (auto c = choice(CellAccess::id(cell)))
         checked = c->uid == CellAccess::uid(cell) || (c->original && CellAccess::original(cell));
-    auto control = static_cast<OBSRowControl*>(cell->getChildByID("control"_spr));
+    auto control = static_cast<StreamlabsRowControl*>(cell->getChildByID("control"_spr));
     if (!control) {
-        control = OBSRowControl::create(cell);
+        control = StreamlabsRowControl::create(cell);
         if (!control) return;
         cell->addChild(control);
     }
@@ -654,7 +727,7 @@ void select(jukebox::NongCell* cell) {
     // Only rows with a Game button can be picked, and only GD's original song may still be missing;
     // other downloads fail with "already downloaded" while Jukebox's file cache catches up.
     auto error = c.original ? download(c, true) : std::string();
-    if (!error.empty()) FLAlertLayer::create("OBS Song", error, "OK")->show();
+    if (!error.empty()) FLAlertLayer::create("Streamlabs Song", error, "OK")->show();
     refreshUI();
 }
 } // namespace
@@ -670,7 +743,7 @@ void showVersionNotice() {
     auto dependency = Loader::get()->getLoadedMod("fleym.nongd");
     auto found = dependency ? dependency->getVersion().toVString() : std::string("none");
     Notification::create(
-        fmt::format("Jukebox {} isn't supported yet.\nOBS plays the game's song.", found),
+        fmt::format("Jukebox {} isn't supported yet.\nStreamlabs uses the game's song.", found),
         NotificationIcon::Warning,
         6.f
     )
@@ -707,7 +780,7 @@ void refreshUI() {
         paint(cell);
 }
 
-// Rows get their OBS checkbox on entry, so a new list or search rebuild never draws a frame of
+// Rows get their Streamlabs checkbox on entry, so a new list or search rebuild never draws a frame of
 // Jukebox's plain layout. Runs on every node, so it checks types rather than calling getID().
 void observeList(CCNode* node) {
     if (inGameplay()) return;
@@ -728,13 +801,13 @@ Readiness prepare(GJGameLevel* level, bool retry) {
     int id = songID(level);
     if (retry) invalidate(id);
     auto cached = forPlayback(id);
-    // GD owns its own downloads. An unavailable OBS replacement never gates Play.
-    if (!cached.obs || cached.obsReady) return {};
-    if (retry) requests.erase(key(id, cached.obs->uid));
-    auto error = download(*cached.obs, retry);
+    // GD owns its own downloads. An unavailable Streamlabs replacement never gates Play.
+    if (!cached.streamlabs || cached.streamlabsReady) return {};
+    if (retry) requests.erase(key(id, cached.streamlabs->uid));
+    auto error = download(*cached.streamlabs, retry);
     // A cache probe in flight is not evidence that a local file is missing.
-    if (!cached.obs->path.empty() && !files().known(cached.obs->path)) return {false, ""};
-    return {false, error.empty() ? "OBS replacement unavailable" : error};
+    if (!cached.streamlabs->path.empty() && !files().known(cached.streamlabs->path)) return {false, ""};
+    return {false, error.empty() ? "Streamlabs replacement unavailable" : error};
 }
 
 LevelSongs snapshotSongs(GJGameLevel* level) {
@@ -746,7 +819,7 @@ void fill(Snapshot& state, LevelSongs const* songs, MusicSource const& source) {
     state.path.clear();
     state.song.clear();
     if (!songs) return;
-    // GD's own file, by full path: GD keeps built-in songs as names relative to its resources.
+
     auto gameSong = [&] {
         state.song = "In-game song";
         if (!source.path.empty())
@@ -756,25 +829,69 @@ void fill(Snapshot& state, LevelSongs const* songs, MusicSource const& source) {
         gameSong();
         return;
     }
-    if (source.path.empty()) return;
-    std::vector<MusicCandidate> candidates;
-    for (auto const* ids : {songs, &source.extraIDs})
-        for (int id : *ids)
+
+    // Build the complete set of IDs that can describe this voice. FMOD's file path
+    // is not always stable/identical to Jukebox's resolved game path (notably built-in
+    // Resources/*.mp3 tracks), so path matching is a hint, not the only identity.
+    std::vector<int> ids = *songs;
+    ids.insert(ids.end(), source.extraIDs.begin(), source.extraIDs.end());
+    std::sort(ids.begin(), ids.end());
+    ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+
+    auto uniqueReadyReplacement = [&]() -> std::optional<CachedPlayback> {
+        std::optional<CachedPlayback> selected;
+        unsigned matches = 0;
+        for (int id : ids) {
+            auto const& cached = forPlayback(id);
+            if (!cached.streamlabs || cached.streamlabs->path.empty()) continue;
+            ++matches;
+            if (matches == 1) selected = cached;
+            else selected.reset();
+        }
+        if (matches != 1) return std::nullopt;
+        return selected;
+    };
+
+    std::optional<int> matched;
+    if (!source.path.empty()) {
+        auto gamePath = normalizedMusicPath(source.path);
+        std::vector<MusicCandidate> candidates;
+        for (int id : ids)
             candidates.push_back({id, forPlayback(id).normalizedGamePath});
-    auto const gamePath = normalizedMusicPath(source.path);
-    auto matched = songForPath(gamePath, candidates);
-    if (!matched) {
-        gameSong();
+        matched = songForPath(gamePath, candidates);
+    }
+
+    // Prefer the exact FMOD-path match. If it doesn't match, use a unique selected
+    // Streamlabs song for this level/voice. This covers FMOD paths that differ from
+    // Jukebox's canonical path while refusing to guess when multiple replacements fit.
+    if (matched) {
+        auto const& cached = forPlayback(*matched);
+        if (cached.streamlabs && !cached.streamlabs->path.empty()) {
+            state.song = cached.streamlabs->name;
+            state.path = cached.streamlabs->path;
+            state.offset += (cached.streamlabs->offset - cached.game.offset) / 1000.0;
+            return;
+        }
+    }
+
+    // The level's serialized song-ID list is not always the same set of IDs Jukebox
+    // exposes in its multi-song picker. Match against every saved Streamlabs selection
+    // using the active Game-song path as an independent identity.
+    if (auto selected = replacementForGamePath(source.path)) {
+        state.song = selected->streamlabs->name;
+        state.path = selected->streamlabs->path;
+        state.offset += (selected->streamlabs->offset - selected->game.offset) / 1000.0;
         return;
     }
-    auto const& cached = forPlayback(*matched);
-    if (!cached.obs || !cached.obsReady) {
-        gameSong();
+
+    if (auto selected = uniqueReadyReplacement()) {
+        state.song = selected->streamlabs->name;
+        state.path = selected->streamlabs->path;
+        state.offset += (selected->streamlabs->offset - selected->game.offset) / 1000.0;
         return;
     }
-    state.song = cached.obs->name;
-    state.path = cached.obs->path;
-    state.offset += (cached.obs->offset - cached.game.offset) / 1000.0;
+
+    gameSong();
 }
 
 void initialize() {
@@ -830,7 +947,7 @@ void initialize() {
                 c->name = meta->name;
                 store(*c);
             }
-            log::info("Jukebox song cached for OBS: {}", meta->name);
+            log::info("Jukebox song cached for Streamlabs: {}", meta->name);
         })
         .leak();
     jukebox::event::SongDownloadFailed()
@@ -839,7 +956,7 @@ void initialize() {
             auto& r = requests[key(event.gdId(), std::string(event.uniqueId()))];
             r = {false, std::string(event.error())};
             if (auto c = choice(event.gdId()); c && c->uid == event.uniqueId())
-                Notification::create("OBS song download failed", NotificationIcon::Error)->show();
+                Notification::create("Streamlabs song download failed", NotificationIcon::Error)->show();
         })
         .leak();
     jukebox::event::NongDeleted()
@@ -870,7 +987,7 @@ void rightClick(CCPoint point) {
 }
 } // namespace separate_song::jukebox_link
 
-class $modify(OBSJukeboxNode, cocos2d::CCNode) {
+class $modify(StreamlabsJukeboxNode, cocos2d::CCNode) {
     void onEnter() {
         cocos2d::CCNode::onEnter();
         separate_song::jukebox_link::observeList(this);

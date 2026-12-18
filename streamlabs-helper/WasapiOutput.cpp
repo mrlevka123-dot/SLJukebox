@@ -164,24 +164,62 @@ bool WasapiOutput::start(std::wstring const& endpointName) {
         UINT count = 0;
         if (SUCCEEDED(hr)) hr = devices->GetCount(&count);
         bool found = false;
+        std::wstring availableDevices;
         for (UINT i = 0; SUCCEEDED(hr) && i < count && !found; ++i) {
             ComPtr<IMMDevice> candidate;
             if (FAILED(devices->Item(i, &candidate))) continue;
+
+            // Accept either the user-facing playback name or the stable WASAPI
+            // endpoint ID. GetDevice() only accepts the latter, never a name.
+            LPWSTR endpointId = nullptr;
+            HRESULT idResult = candidate->GetId(&endpointId);
+            bool idMatches = SUCCEEDED(idResult) && endpointId &&
+                CompareStringOrdinal(endpointId, -1, endpointName.c_str(), -1, TRUE) == CSTR_EQUAL;
+            if (SUCCEEDED(idResult) && endpointId) CoTaskMemFree(endpointId);
+
             ComPtr<IPropertyStore> properties;
-            if (FAILED(candidate->OpenPropertyStore(STGM_READ, &properties))) continue;
             PROPVARIANT name;
             PropVariantInit(&name);
-            HRESULT nameResult = properties->GetValue(PKEY_Device_FriendlyName, &name);
-            if (SUCCEEDED(nameResult) && name.vt == VT_LPWSTR && name.pwszVal &&
-                CompareStringOrdinal(name.pwszVal, -1, endpointName.c_str(), -1, TRUE) == CSTR_EQUAL) {
+            bool nameMatches = false;
+            if (SUCCEEDED(candidate->OpenPropertyStore(STGM_READ, &properties))) {
+                HRESULT nameResult = properties->GetValue(PKEY_Device_FriendlyName, &name);
+                if (SUCCEEDED(nameResult) && name.vt == VT_LPWSTR && name.pwszVal) {
+                    std::wstring const friendlyName = name.pwszVal;
+                    // Windows/driver versions may append a vendor description
+                    // to the friendly name, e.g. "CABLE Input (VB-Audio Virtual Cable)".
+                    // Accept that suffix, but not unrelated names such as "CABLE In 16ch".
+                    int const selectedLength = static_cast<int>(endpointName.size());
+                    bool const exactMatch = CompareStringOrdinal(
+                        friendlyName.c_str(), -1, endpointName.c_str(), -1, TRUE) == CSTR_EQUAL;
+                    bool const describedMatch = friendlyName.size() > endpointName.size() + 2 &&
+                        CompareStringOrdinal(friendlyName.c_str(), selectedLength,
+                            endpointName.c_str(), selectedLength, TRUE) == CSTR_EQUAL &&
+                        friendlyName[endpointName.size()] == L' ' &&
+                        friendlyName[endpointName.size() + 1] == L'(';
+                    nameMatches = exactMatch || describedMatch;
+
+                    if (!availableDevices.empty()) availableDevices += L", ";
+                    availableDevices += friendlyName;
+                }
+            }
+
+            if (idMatches || nameMatches) {
                 candidate->AddRef();
                 device.Reset(candidate.Get());
                 found = true;
             }
             PropVariantClear(&name);
         }
-        if (SUCCEEDED(hr) && !found) hr = enumerator->GetDevice(endpointName.c_str(), &device);
-        else if (SUCCEEDED(hr) && found) hr = S_OK;
+        if (SUCCEEDED(hr) && !found) {
+            // A friendly name is not an endpoint ID. Do not pass it to
+            // IMMDeviceEnumerator::GetDevice(), which would fail misleadingly.
+            m_impl->lastError = L"Could not match an active Windows playback device named or identified as '" +
+                endpointName + L"'. Active playback devices: " +
+                (availableDevices.empty() ? L"(none enumerated)" : availableDevices) + L".";
+            if (uninitializeCom) CoUninitialize();
+            return false;
+        }
+        if (SUCCEEDED(hr) && found) hr = S_OK;
     }
     if (FAILED(hr)) {
         m_impl->lastError = endpointName.empty() ?

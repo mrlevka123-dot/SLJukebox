@@ -326,14 +326,14 @@ static void rulesPart2() {
         offer([](auto& in) {
             in.mode = Mode::Now;
         }) == Offer::StartNow,
-        "now mode restarts when OBS is closed on the main menu"
+        "now mode restarts when the desktop audio app is closed on the main menu"
     );
     check(
         offer([](auto& in) {
             in.mode = Mode::Now;
-            in.obsRunning = true;
+            in.audioHostRunning = true;
         }) == Offer::StartAfterClose,
-        "now mode never closes OBS"
+        "now mode never closes the desktop audio app"
     );
     check(
         offer([](auto& in) {
@@ -405,9 +405,9 @@ static void rulesPart2() {
         "the blocked version itself isn't offered"
     );
 
-    check(noticeText(Notice::Installed, v125) == "OBS Jukebox: Updated to 1.2.5", "installed text");
+    check(noticeText(Notice::Installed, v125) == "SL Jukebox: Updated to 1.2.5", "installed text");
     check(
-        noticeText(Notice::Failed, v125) == "OBS Jukebox: Update failed",
+        noticeText(Notice::Failed, v125) == "SL Jukebox: Update failed",
         "failed text leaves the reason to the log"
     );
 

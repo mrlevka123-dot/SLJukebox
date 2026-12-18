@@ -73,6 +73,18 @@ int main() {
         "ambiguous legacy values are not assigned to an unrelated level"
     );
 
+    check(primarySongID(123, 19) == 123, "positive explicit song ID is preserved");
+    check(primarySongID(-3000, 19) == -3000, "negative explicit song ID is preserved");
+    check(primarySongID(0, 19) == -20, "built-in audio track maps to its negative Jukebox ID");
+    std::vector<int> triggerIDs;
+    appendSongID(triggerIDs, 123);
+    appendSongID(triggerIDs, -3000);
+    appendSongID(triggerIDs, 0);
+    check(
+        triggerIDs == std::vector<int>({123, -3000}),
+        "song trigger candidates preserve negative custom IDs and ignore the empty ID"
+    );
+
     auto ids = levelSongIDs(-1, "123,456,123,-2,0,invalid,12oops,2147483648,");
     check(
         ids == std::vector<int>({-1, 123, 456, -2}),
@@ -91,6 +103,21 @@ int main() {
         "every song a level declares is a candidate, as in Jukebox"
     );
     std::vector<MusicCandidate> songs{{123, "/songs/a.mp3"}, {456, "/nongs/song-b.mp3"}};
+    // A Streamlabs choice can be saved under a Jukebox song ID that is absent from
+    // the level's serialized ID list. The independent saved-choice scan must still
+    // associate the live FMOD Game path with that saved song ID.
+    std::vector<MusicCandidate> savedSelections{
+        {-37, "/resources/Deadlocked.mp3"}, {900, "/nongs/other-song.mp3"}
+    };
+    check(
+        songForPath("/resources/Deadlocked.mp3", savedSelections) == -37,
+        "saved Streamlabs selection resolves even when its ID is outside the level candidate list"
+    );
+    savedSelections.push_back({-38, "/resources/Deadlocked.mp3"});
+    check(
+        !songForPath("/resources/Deadlocked.mp3", savedSelections),
+        "global path resolution refuses an ambiguous shared Game path"
+    );
     check(songForPath("/songs/a.mp3", songs) == 123, "initial sound selects initial song");
     check(
         songForPath("/nongs/song-b.mp3", songs) == 456,
@@ -104,7 +131,7 @@ int main() {
     songs.push_back({789, "/nongs/song-b.mp3"});
     check(
         !songForPath("/nongs/song-b.mp3", songs),
-        "shared file cannot choose the wrong OBS replacement"
+        "shared file cannot choose the wrong Streamlabs replacement"
     );
     songs.pop_back();
     songs.push_back({456, "/nongs/song-b.mp3"});
@@ -302,12 +329,12 @@ int main() {
     auto shifts = effectStages(seen, none);
     check(
         shifts.count == 1 && shifts.stages[0].instance == 9,
-        "the first shifted effect sets OBS's SFX shifts"
+        "the first shifted effect sets Streamlabs SFX shifts"
     );
     shifts = effectStages(seen, kept);
     check(
         shifts.count == 1 && shifts.stages[0].instance == 7 && shifts.stages[0].pitch == .75f,
-        "a new effect's shifts keep OBS's running shifter and take the new pitch"
+        "a new effect's shifts keep Streamlabs' running shifter and take the new pitch"
     );
     seen.stages[0].fft = 2048;
     shifts = effectStages(seen, kept);
@@ -324,7 +351,7 @@ int main() {
     );
     check(
         effectStages(none, kept).count == 0,
-        "OBS's SFX shifts end once no shifted effect plays, so no held tail replays"
+        "Streamlabs SFX shifts end once no shifted effect plays, so no held tail replays"
     );
     StageList channel, group;
     channel.count = 1;
@@ -346,7 +373,7 @@ int main() {
         one.stages[0].instance != 22 && two.stages[0].instance != one.stages[0].instance &&
             (one.stages[0].instance & 0xffffffffffffULL) == 22 && one.stages[0].pitch == .75f &&
             one.stages[0].fft == 2048,
-        "each new effect gets OBS ids no earlier effect had, even on the same group shifter"
+        "each new effect gets Streamlabs ids no earlier effect had, even on the same group shifter"
     );
     auto const last = freshStages(group, UINT16_MAX),
                wrapped = freshStages(group, nextRun(UINT16_MAX));

@@ -148,12 +148,12 @@ std::optional<Status> parseStatus(std::string_view text) {
 
 std::string noticeText(Notice notice, Version version) {
     switch (notice) {
-        case Notice::Installed: return "OBS Jukebox: Updated to " + toString(version);
-        case Notice::Declined: return "OBS Jukebox: Update cancelled";
-        case Notice::Failed: return "OBS Jukebox: Update failed";
-        case Notice::NotStarted: return "OBS Jukebox: Update couldn't start";
-        case Notice::ThirdFailure: return "OBS Jukebox: Update failed. Use the download page.";
-        case Notice::Repair: return "OBS Jukebox: Update failed. Reinstall from the download page.";
+        case Notice::Installed: return "SL Jukebox: Updated to " + toString(version);
+        case Notice::Declined: return "SL Jukebox: Update cancelled";
+        case Notice::Failed: return "SL Jukebox: Update failed";
+        case Notice::NotStarted: return "SL Jukebox: Update couldn't start";
+        case Notice::ThirdFailure: return "SL Jukebox: Update failed. Use the download page.";
+        case Notice::Repair: return "SL Jukebox: Update failed. Reinstall from the download page.";
         case Notice::None: break;
     }
     return {};
@@ -233,7 +233,7 @@ Offer planOffer(OfferInput const& in) {
     if (in.platform == Platform::Other || !in.hasEntry) return link;
     if (in.mode == Mode::AfterClose) return Offer::StartAfterClose;
     if (in.mode == Mode::Now)
-        return in.obsRunning || !in.onMainMenu ? Offer::StartAfterClose : Offer::StartNow;
+        return in.audioHostRunning || !in.onMainMenu ? Offer::StartAfterClose : Offer::StartNow;
     return Offer::AskPanel;
 }
 } // namespace update_rules

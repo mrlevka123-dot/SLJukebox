@@ -71,6 +71,9 @@ void run() {
     std::string openedPath;
     std::string activeDevice;
     unsigned openedEpoch = 0;
+    bool decoderStatusLogged = false;
+    bool pcmStatusLogged = false;
+    std::string lastDecoderIssue;
     auto retryAt = std::chrono::steady_clock::time_point{};
     std::vector<float> pcm(480 * 2);
 
@@ -90,6 +93,9 @@ void run() {
             if (output.running()) output.stop();
             decoder.close();
             openedPath.clear();
+            decoderStatusLogged = false;
+            pcmStatusLogged = false;
+            lastDecoderIssue.clear();
             std::this_thread::sleep_for(std::chrono::milliseconds(50));
             continue;
         }
@@ -118,19 +124,20 @@ void run() {
             s = latest;
         }
 
-        // Channel 0 is Geometry Dash's primary level/menu music voice. Other channels and
-        // the effects bus are deliberately not mixed in this first Geode-integrated pass.
+        // Stream the currently published replacement voice regardless of its FMOD music
+        // channel. Geometry Dash can place level music on channels other than channel 0.
+        // Effects remain separate and are not mixed into this replacement-music output.
         static std::string lastSourceState;
         std::string sourceState = !s.enabled ? "mod disabled" :
             !s.playing ? "music not playing" :
-            s.channelID != 0 ? "music is on a non-primary channel" :
             s.path.empty() ? "replacement audio path is empty" : "streaming replacement music";
         if (sourceState != lastSourceState) {
             geode::log::info("Streamlabs audio source: {}{}", sourceState,
-                sourceState == "streaming replacement music" ? " (" + s.path + ")" : "");
+                sourceState == "streaming replacement music" ?
+                    " (channel " + std::to_string(s.channelID) + ": " + s.path + ")" : "");
             lastSourceState = sourceState;
         }
-        if (!s.enabled || !s.playing || s.channelID != 0 || s.path.empty()) {
+        if (!s.enabled || !s.playing || s.path.empty()) {
             decoder.close();
             openedPath.clear();
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -141,6 +148,9 @@ void run() {
             decoder.close();
             openedPath = s.path;
             openedEpoch = 0;
+            decoderStatusLogged = false;
+            pcmStatusLogged = false;
+            lastDecoderIssue.clear();
             if (!decoder.open(openedPath)) {
                 geode::log::error("Streamlabs could not open replacement song: {}", decoder.error);
                 std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -159,27 +169,55 @@ void run() {
         if (openedEpoch != s.epoch || !std::isfinite(decoder.position) ||
             std::abs(decoder.position - target) > .12) {
             if (!decoder.seek(target)) {
+                auto issue = std::string("seek failed at ") + std::to_string(target) + "s: " + decoder.error;
+                if (issue != lastDecoderIssue) {
+                    geode::log::error("Streamlabs decoder {} for {}", issue, openedPath);
+                    lastDecoderIssue = std::move(issue);
+                }
                 std::this_thread::sleep_for(std::chrono::milliseconds(10));
                 continue;
             }
+            lastDecoderIssue.clear();
             openedEpoch = s.epoch;
         }
 
         if (!decoder.hasAudioAt(target)) {
+            auto issue = std::string("no audio at ") + std::to_string(target) + "s (decoder position " +
+                std::to_string(decoder.position) + "s)";
+            if (issue != lastDecoderIssue) {
+                geode::log::warn("Streamlabs decoder {} for {}", issue, openedPath);
+                lastDecoderIssue = std::move(issue);
+            }
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
             continue;
         }
 
         double const correctedRate = rate * (1. + std::clamp((target - decoder.position) * .5, -.005, .005));
         decoder.render(pcm.data(), 480, correctedRate);
+        float peak = 0.f;
+        for (float sample : pcm) peak = std::max(peak, std::abs(sample));
+        if (!pcmStatusLogged) {
+            geode::log::info("Streamlabs decoded first audio block: peak {:.6f}, source {}", peak, openedPath);
+            pcmStatusLogged = true;
+        }
         for (size_t i = 0; i < 480; ++i) {
             uint64_t const frameNs = uint64_t(elapsed * 1e9) + uint64_t(i) * 1000000000ull / 48000;
             float const gain = std::clamp(s.musicVolume * fadeAt(s, frameNs), 0.f, 4.f);
             pcm[i * 2] *= gain;
             pcm[i * 2 + 1] *= gain;
         }
-        if (!output.write(pcm.data(), 480))
+        if (!output.write(pcm.data(), 480)) {
+            if (output.running()) {
+                if (lastDecoderIssue != "WASAPI queue rejected audio frames") {
+                    geode::log::warn("Streamlabs WASAPI queue rejected audio frames (queue full)");
+                    lastDecoderIssue = "WASAPI queue rejected audio frames";
+                }
+            } else if (lastDecoderIssue != "WASAPI output stopped while streaming") {
+                geode::log::error("Streamlabs WASAPI output stopped while streaming: {}", narrow(output.error()));
+                lastDecoderIssue = "WASAPI output stopped while streaming";
+            }
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
     }
 
     output.stop();

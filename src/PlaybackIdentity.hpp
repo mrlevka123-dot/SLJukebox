@@ -14,6 +14,16 @@ std::string claimLevelIdentity(std::string value, Claim claim, Generate generate
     return value;
 }
 
+// A nonzero m_songID is always the explicit song ID, including negative IDs
+// used by custom song triggers. Only zero means the level uses m_audioTrack.
+inline int primarySongID(int songID, int audioTrack) {
+    return songID != 0 ? songID : -audioTrack - 1;
+}
+
+inline void appendSongID(std::vector<int>& ids, int id) {
+    if (id != 0) ids.push_back(id);
+}
+
 inline std::vector<int> levelSongIDs(int initial, std::string_view declared) {
     std::vector<int> ids{initial};
     while (!declared.empty()) {

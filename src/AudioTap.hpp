@@ -6,7 +6,7 @@ namespace separate_song::audio_tap {
 void install();
 void shutdown();
 void enable(bool enabled);
-// Whether OBS Jukebox takes effects (the mod's "enabled" setting).
+// Whether the legacy audio-plugin route takes effects (the mod's "enabled" setting).
 bool enabled();
 // Wall time of a DSP clock value on the effects timeline (GD's m_globalChannel). Other groups'
 // clocks drift from it while either is paused. Empty until the tap has processed a block.

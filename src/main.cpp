@@ -15,7 +15,7 @@
 #include "JukeboxLink.hpp"
 #include "AudioTap.hpp"
 #include "OffsetSetting.hpp"
-#include "ObsVolume.hpp"
+#include "StreamlabsVolume.hpp"
 #include "LevelIdentity.hpp"
 #include "PlaybackIdentity.hpp"
 #include "MusicSampling.hpp"
@@ -41,7 +41,7 @@ static PlayLayer* activePlayLayer = nullptr;
 static std::string offsetLevel;
 static bool loadingOffset = false;
 static bool enabled = true;
-static bool pitchJustObs = false;
+static bool pitchJustStreamlabs = false;
 
 static void publishSnapshot(Snapshot const& snapshot) {
     bridge().publish(snapshot);
@@ -195,6 +195,25 @@ static std::string levelOffsetKey(GJGameLevel* level) {
     return "local-id:" + localLevelIdentity(level);
 }
 
+static matjson::Value streamlabsLevelOffsets() {
+    auto values = Mod::get()->getSavedValue<matjson::Value>(
+        "streamlabs-level-offsets", matjson::Value::object()
+    );
+    if (values.isObject() && values.size() != 0) return values;
+
+    // Keep per-level timing when upgrading from the legacy setting key.
+    auto legacy = Mod::get()->getSavedValue<matjson::Value>(
+        "obs-level-offsets", matjson::Value::object()
+    );
+    if (legacy.isObject() && legacy.size() != 0) {
+        Mod::get()->setSavedValue("streamlabs-level-offsets", legacy);
+        // Clear the old key so resetting all offsets cannot restore stale values.
+        Mod::get()->setSavedValue("obs-level-offsets", matjson::Value::object());
+        return legacy;
+    }
+    return values.isObject() ? values : matjson::Value::object();
+}
+
 static void selectOffsetLevel(GJGameLevel* level) {
     auto key = levelOffsetKey(level);
     if (key == offsetLevel && level) return;
@@ -204,8 +223,7 @@ static void selectOffsetLevel(GJGameLevel* level) {
                                                            std::string(level->m_levelName)) :
                 ""
     );
-    auto values =
-        Mod::get()->getSavedValue<matjson::Value>("obs-level-offsets", matjson::Value::object());
+    auto values = streamlabsLevelOffsets();
     double value = offsetLevel.empty() ? 0.0 : values[offsetLevel].asDouble().unwrapOr(0.0);
     loadingOffset = true;
     offset_setting::setValue(std::isfinite(value) ? value : 0.0);
@@ -214,8 +232,8 @@ static void selectOffsetLevel(GJGameLevel* level) {
 
 static void settings(Snapshot& snapshot) {
     snapshot.enabled = enabled;
-    snapshot.musicVolume = obs_volume::music();
-    snapshot.effectsVolume = obs_volume::effects();
+    snapshot.musicVolume = streamlabs_volume::music();
+    snapshot.effectsVolume = streamlabs_volume::effects();
     snapshot.offset = playingSongs ? offset_setting::value() : 0.0;
 }
 
@@ -240,7 +258,7 @@ static void follow(StageList const& list) {
 }
 
 static bool muteInGame() {
-    return enabled && pitchJustObs;
+    return enabled && pitchJustStreamlabs;
 }
 
 static void setHeardInGame() {
@@ -357,7 +375,7 @@ static void warnStageOverflow() {
     static bool logged = false;
     if (logged) return;
     logged = true;
-    log::warn("more than 8 pitch shifters; OBS applies the first 8");
+    log::warn("more than 8 pitch shifters; Streamlabs tracks the first 8");
 }
 
 static void sampleGroupStages() {
@@ -486,8 +504,7 @@ static bool sampleChannel(FMODAudioEngine* engine, int id, FMODMusic& music, GJB
             entry != play->m_gameState.m_songChannelStates.end()) {
             for (auto trigger :
                  {entry->second.m_songTriggerGameObject1, entry->second.m_songTriggerGameObject2})
-                if (trigger && trigger->m_soundID > 0)
-                    voice.source.extraIDs.push_back(trigger->m_soundID);
+                if (trigger) appendSongID(voice.source.extraIDs, trigger->m_soundID);
         }
     }
     out.channelID = id;
@@ -544,8 +561,15 @@ static bool sampleChannel(FMODAudioEngine* engine, int id, FMODMusic& music, GJB
     out.status = out.playing ? "Playing" : "Paused";
     out.level = state.level;
     out.attempt = state.attempt;
-    if (play) jukebox_link::fill(out, playingSongs ? &*playingSongs : nullptr, voice.source);
-    else {
+    if (play && play->m_level) {
+        // Read song IDs from the live level at the sampling point. The cached global
+        // playingSongs can be cleared/replaced during level transitions while FMOD
+        // continues to report a live music voice.
+        auto levelSongs = jukebox_link::snapshotSongs(play->m_level);
+        jukebox_link::fill(out, &levelSongs, voice.source);
+    }
+    if (!play || !play->m_level) {
+        jukebox_link::fill(out, nullptr, voice.source);
         if (newVoice || out.path.empty())
             out.path = CCFileUtils::get()->fullPathForFilename(music.m_filePath.c_str(), false);
         out.song = "GD music";
@@ -622,7 +646,11 @@ static void sampleMusic(PlayLayer* play) {
                 out.fadeCount = count;
             }
             settings(out);
-            jukebox_link::fill(out, playingSongs ? &*playingSongs : nullptr, voice.source);
+            if (play->m_level) {
+                auto levelSongs = jukebox_link::snapshotSongs(play->m_level);
+                jukebox_link::fill(out, &levelSongs, voice.source);
+            }
+            else jukebox_link::fill(out, nullptr, voice.source);
             applyObservedStages(out, voice);
             if (id == 0 || state.song.empty()) state.song = out.song;
             publishSnapshot(out);
@@ -658,8 +686,8 @@ static bool musicSampleDue() {
     return true;
 }
 
-// Outside a level OBS mirrors whatever GD plays: the menu song, shop music, editor playtests.
-// In the editor the level's OBS choice applies, as it does when the level is played.
+// Outside a level Streamlabs output mirrors whatever GD plays: the menu song, shop music, editor playtests.
+// In the editor the level's Streamlabs choice applies, as it does when the level is played.
 static void sampleMusicOutsideLevels() {
     auto const now = monotonicNowNs();
     state.song.clear();
@@ -679,9 +707,24 @@ static void sampleMusicOutsideLevels() {
 }
 
 $on_mod(Loaded) {
+    log::info("SL Jukebox build: 1.3.5 (Streamlabs terminology and song-ID routing)");
     offset_setting::initialize();
     enabled = Mod::get()->getSettingValue<bool>("enabled");
-    pitchJustObs = Mod::get()->getSettingValue<std::string>("pitch-shift") == "Just OBS";
+    auto pitchTarget = Mod::get()->getSettingValue<std::string>("pitch-shift");
+    if (pitchTarget == "Just OBS") {
+        pitchTarget = "Just Streamlabs";
+        Mod::get()->setSettingValue<std::string>("pitch-shift", pitchTarget);
+    }
+    else if (pitchTarget == "Both game and OBS") {
+        pitchTarget = "Both game and Streamlabs";
+        Mod::get()->setSettingValue<std::string>("pitch-shift", pitchTarget);
+    }
+    pitchJustStreamlabs = pitchTarget == "Just Streamlabs";
+
+    auto updateMode = Mod::get()->getSettingValue<std::string>("update-mode");
+    if (updateMode == "Install when GD and OBS close") {
+        Mod::get()->setSettingValue<std::string>("update-mode", "Install when GD and Streamlabs close");
+    }
     audio_tap::enable(enabled);
 #ifdef _WIN32
     streamlabs_output::setOutputDevice(
@@ -701,24 +744,24 @@ $on_mod(Loaded) {
         audio_tap::enable(value);
     });
     listenForSettingChanges<std::string>("pitch-shift", [](std::string value) {
-        pitchJustObs = value == "Just OBS";
+        pitchJustStreamlabs = value == "Just Streamlabs";
     });
     SettingChangedEventV3(Mod::get(), "offset")
         .listen([](std::shared_ptr<SettingV3> setting) {
             auto offset = std::dynamic_pointer_cast<offset_setting::OffsetSetting>(setting);
             if (!offset || loadingOffset || offsetLevel.empty()) return;
             auto values = Mod::get()->getSavedValue<matjson::Value>(
-                "obs-level-offsets", matjson::Value::object()
+                "streamlabs-level-offsets", matjson::Value::object()
             );
             values[offsetLevel] = offset->getValue();
-            Mod::get()->setSavedValue("obs-level-offsets", values);
+            Mod::get()->setSavedValue("streamlabs-level-offsets", values);
         })
         .leak();
     selectOffsetLevel(nullptr);
     jukebox_link::initialize();
     settings(state);
-    if (!bridge().start()) log::error("OBS Jukebox could not open its OBS link.");
-    else log::info("OBS Jukebox native OBS link on loopback port {}", SONG_LINK_PORT);
+    if (!bridge().start()) log::error("SL Jukebox could not open its legacy audio-plugin link.");
+    else log::info("SL Jukebox legacy audio-plugin link on loopback port {}", SONG_LINK_PORT);
     publishSnapshot(state);
 }
 
@@ -913,10 +956,10 @@ class $modify(SeparateSongPlay, PlayLayer) {
     }
 };
 
-static void prepareOBS(GJGameLevel* level) {
+static void prepareStreamlabs(GJGameLevel* level) {
     auto result = jukebox_link::prepare(level, true);
     if (!result.ready && !result.error.empty())
-        Notification::create(result.error + "\nOBS plays the game's song.", NotificationIcon::Info)
+        Notification::create(result.error + "\nStreamlabs uses the game's song.", NotificationIcon::Info)
             ->show();
 }
 
@@ -929,7 +972,7 @@ class $modify(SeparateSongInfo, LevelInfoLayer) {
 
     void onPlay(CCObject* sender) {
         selectOffsetLevel(m_level);
-        prepareOBS(m_level);
+        prepareStreamlabs(m_level);
         LevelInfoLayer::onPlay(sender);
         // GD stops the menu song through FMOD here and loads the level before the next sample.
         sampleMusicOutsideLevels();
@@ -945,7 +988,7 @@ class $modify(SeparateSongPage, LevelPage) {
 
     void onPlay(CCObject* sender) {
         selectOffsetLevel(m_level);
-        prepareOBS(m_level);
+        prepareStreamlabs(m_level);
         LevelPage::onPlay(sender);
         sampleMusicOutsideLevels(); // as in LevelInfoLayer::onPlay
     }
@@ -967,7 +1010,7 @@ class $modify(SeparateSongEdit, EditLevelLayer) {
 class $modify(SeparateSongEditor, LevelEditorLayer) {
     bool init(GJGameLevel* level, bool noUI) {
         if (!LevelEditorLayer::init(level, noUI)) return false;
-        // Start fetching the level's OBS replacement, as playing the level would.
+        // Start fetching the level's Streamlabs replacement, as playing the level would.
         selectOffsetLevel(level);
         jukebox_link::prepare(level);
         return true;
@@ -996,7 +1039,7 @@ class $modify(SeparateSongLevelSelect, LevelSelectLayer) {
 class SeparateSongService : public CCObject {
 public:
     // A level samples its own music from postUpdate; other PlayLayers are mirrored only after they
-    // quit, so a played level's song never reaches OBS in place of its OBS choice.
+    // quit, so a played level's song never reaches Streamlabs in place of its Streamlabs choice.
     static bool outsideLevel(PlayLayer* play) {
         return !play || static_cast<SeparateSongPlay*>(play)->m_fields->quit;
     }
