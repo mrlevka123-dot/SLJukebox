@@ -10,8 +10,17 @@ public sealed class BridgeWindow : Form
     private const string DashboardUrl = "http://127.0.0.1:39023/health";
     private const string HealthUrl = "http://127.0.0.1:39023/health.json";
 
+    private static readonly Color Page = Color.FromArgb(29, 31, 34);
+    private static readonly Color Surface = Color.FromArgb(38, 41, 45);
+    private static readonly Color Line = Color.FromArgb(57, 61, 65);
+    private static readonly Color MainText = Color.FromArgb(235, 235, 230);
+    private static readonly Color MutedText = Color.FromArgb(164, 168, 164);
+    private static readonly Color Green = Color.FromArgb(166, 215, 180);
+    private static readonly Color Amber = Color.FromArgb(230, 189, 120);
+    private static readonly Color Red = Color.FromArgb(229, 139, 131);
+
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(2) };
-    private readonly System.Windows.Forms.Timer _timer = new() { Interval = 1200 };
+    private readonly System.Windows.Forms.Timer _timer = new() { Interval = 1800 };
     private bool _polling;
     private bool _bridgeFailed;
 
@@ -23,15 +32,16 @@ public sealed class BridgeWindow : Form
     private readonly Label _songDetail = new();
     private readonly Label _footer = new();
     private readonly Label _error = new();
+    private readonly Label _overall = new();
 
     public BridgeWindow()
     {
         Text = "Streamlabs Jukebox Bridge";
         StartPosition = FormStartPosition.CenterScreen;
-        MinimumSize = new Size(780, 560);
-        Size = new Size(850, 620);
-        BackColor = Color.FromArgb(12, 18, 31);
-        ForeColor = Color.FromArgb(232, 238, 248);
+        MinimumSize = new Size(700, 500);
+        Size = new Size(760, 540);
+        BackColor = Page;
+        ForeColor = MainText;
         Font = new Font("Segoe UI", 9F);
         AutoScaleMode = AutoScaleMode.Dpi;
 
@@ -51,145 +61,181 @@ public sealed class BridgeWindow : Form
             Dock = DockStyle.Fill,
             ColumnCount = 1,
             RowCount = 5,
-            Padding = new Padding(24, 20, 24, 16),
-            BackColor = BackColor
+            Padding = new Padding(26, 22, 26, 18),
+            BackColor = Page
         };
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 82));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 164));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 72));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 62));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 58));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 82));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 54));
         Controls.Add(root);
 
-        var header = new Panel { Dock = DockStyle.Fill, BackColor = BackColor };
+        var header = new Panel { Dock = DockStyle.Fill, BackColor = Page };
+        var mark = new Panel { BackColor = Green, Location = new Point(0, 3), Size = new Size(4, 43) };
+        var eyebrow = new Label
+        {
+            Text = "STREAMLABS  ·  LOCAL AUDIO",
+            Font = new Font("Segoe UI", 8F, FontStyle.Bold),
+            ForeColor = MutedText,
+            AutoSize = true,
+            Location = new Point(16, 0)
+        };
         var title = new Label
         {
-            Text = "Streamlabs Jukebox",
-            Font = new Font("Segoe UI Semibold", 21F, FontStyle.Bold),
-            ForeColor = Color.White,
+            Text = "Jukebox bridge",
+            Font = new Font("Segoe UI Semibold", 20F, FontStyle.Bold),
+            ForeColor = MainText,
             AutoSize = true,
-            Location = new Point(0, 0)
+            Location = new Point(14, 17)
         };
-        var subtitle = new Label
-        {
-            Text = "Your local audio bridge is running on this PC.",
-            Font = new Font("Segoe UI", 9.5F),
-            ForeColor = Color.FromArgb(159, 174, 197),
-            AutoSize = true,
-            Location = new Point(2, 42)
-        };
-        header.Controls.Add(title);
-        header.Controls.Add(subtitle);
+        header.Controls.AddRange(new Control[] { mark, eyebrow, title });
         root.Controls.Add(header, 0, 0);
 
-        var cards = new TableLayoutPanel
+        var summary = new Panel { Dock = DockStyle.Fill, BackColor = Surface, Padding = new Padding(15, 0, 15, 0) };
+        var summaryTitle = new Label
         {
-            Dock = DockStyle.Fill,
-            ColumnCount = 3,
-            RowCount = 1,
-            BackColor = BackColor,
-            Padding = new Padding(0, 6, 0, 6)
+            Text = "Local audio service",
+            Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold),
+            ForeColor = MainText,
+            AutoSize = true,
+            Location = new Point(15, 9)
         };
-        cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.333F));
-        cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.333F));
-        cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.334F));
-        cards.Controls.Add(CreateCard("GEOMETRY DASH", _connectionValue, _connectionDetail), 0, 0);
-        cards.Controls.Add(CreateCard("AUDIO CAPTURE", _audioValue, _audioDetail), 1, 0);
-        cards.Controls.Add(CreateCard("REPLACEMENT SONG", _songValue, _songDetail), 2, 0);
-        root.Controls.Add(cards, 0, 1);
+        var summaryText = new Label
+        {
+            Text = "Connects Geometry Dash to your Streamlabs Browser Source on this PC.",
+            Font = new Font("Segoe UI", 8.5F),
+            ForeColor = MutedText,
+            AutoSize = true,
+            Location = new Point(15, 31)
+        };
+        _overall.Text = "Checking…";
+        _overall.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+        _overall.ForeColor = Amber;
+        _overall.AutoSize = true;
+        summary.Controls.AddRange(new Control[] { summaryTitle, summaryText, _overall });
+        summary.Resize += (_, _) => _overall.Location = new Point(Math.Max(15, summary.ClientSize.Width - _overall.PreferredWidth - 16), 19);
+        root.Controls.Add(summary, 0, 1);
 
-        var details = new Panel
+        var statusPanel = new Panel
         {
             Dock = DockStyle.Fill,
-            BackColor = Color.FromArgb(19, 28, 45),
-            Padding = new Padding(18)
+            BackColor = Surface,
+            Padding = new Padding(16, 13, 16, 10),
+            Margin = new Padding(0, 16, 0, 0)
         };
-        var detailsTitle = new Label
+        var heading = new Label
         {
-            Text = "Connection details",
-            Font = new Font("Segoe UI Semibold", 11F, FontStyle.Bold),
-            ForeColor = Color.White,
+            Text = "SETUP STATUS",
+            Font = new Font("Segoe UI", 8F, FontStyle.Bold),
+            ForeColor = MutedText,
             AutoSize = true,
-            Location = new Point(18, 14)
+            Location = new Point(16, 12)
         };
-        var detailText = new Label
+        statusPanel.Controls.Add(heading);
+        AddStatusRow(statusPanel, 43, "Geometry Dash", _connectionValue, _connectionDetail);
+        AddSeparator(statusPanel, 96);
+        AddStatusRow(statusPanel, 109, "Audio capture", _audioValue, _audioDetail);
+        AddSeparator(statusPanel, 162);
+        AddStatusRow(statusPanel, 175, "Streamlabs song", _songValue, _songDetail);
+        statusPanel.Resize += (_, _) =>
         {
-            Text = "Geometry Dash communicates with this app over your own PC. Nothing needs to be exposed to your network.\nUDP 39022  •  Browser source and dashboard 39023",
-            Font = new Font("Segoe UI", 9F),
-            ForeColor = Color.FromArgb(159, 174, 197),
+            foreach (Control control in statusPanel.Controls)
+            {
+                if (control.Tag is string tag && tag == "status-value")
+                    control.Left = Math.Max(190, statusPanel.ClientSize.Width - control.Width - 17);
+                else if (control.Tag is string detailTag && detailTag == "status-detail")
+                    control.Width = Math.Max(170, statusPanel.ClientSize.Width - control.Left - 145);
+            }
+        };
+        root.Controls.Add(statusPanel, 0, 2);
+
+        var notePanel = new Panel { Dock = DockStyle.Fill, BackColor = Page, Padding = new Padding(0, 11, 0, 0) };
+        var noteTitle = new Label
+        {
+            Text = "A note about the connection",
+            Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold),
+            ForeColor = MainText,
             AutoSize = true,
-            Location = new Point(19, 43)
+            Location = new Point(0, 12)
+        };
+        var note = new Label
+        {
+            Text = "Everything stays on this computer. The bridge uses UDP 39022 for the mod and HTTP 39023 for the Browser Source and status page.",
+            Font = new Font("Segoe UI", 8.5F),
+            ForeColor = MutedText,
+            AutoSize = false,
+            Location = new Point(0, 34),
+            Size = new Size(660, 32)
         };
         _error.Text = "";
-        _error.Font = new Font("Segoe UI", 8.5F);
-        _error.ForeColor = Color.FromArgb(255, 164, 164);
-        _error.AutoSize = true;
-        _error.MaximumSize = new Size(720, 42);
-        _error.Location = new Point(19, 91);
+        _error.Font = new Font("Segoe UI", 8F);
+        _error.ForeColor = Red;
+        _error.AutoSize = false;
+        _error.Location = new Point(0, 66);
+        _error.Size = new Size(660, 30);
         _error.Visible = false;
-        details.Controls.Add(detailsTitle);
-        details.Controls.Add(detailText);
-        details.Controls.Add(_error);
-        root.Controls.Add(details, 0, 2);
+        notePanel.Controls.AddRange(new Control[] { noteTitle, note, _error });
+        root.Controls.Add(notePanel, 0, 3);
 
+        var bottom = new Panel { Dock = DockStyle.Fill, BackColor = Page };
         var buttons = new FlowLayoutPanel
         {
-            Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.LeftToRight,
+            Dock = DockStyle.Left,
+            AutoSize = true,
             WrapContents = false,
-            Padding = new Padding(0, 10, 0, 0),
-            BackColor = BackColor
+            FlowDirection = FlowDirection.LeftToRight,
+            BackColor = Page,
+            Padding = new Padding(0, 8, 0, 0)
         };
         buttons.Controls.Add(CreateButton("Open Streamlabs source", () => OpenUrl(SourceUrl), primary: true));
-        buttons.Controls.Add(CreateButton("Open health dashboard", () => OpenUrl(DashboardUrl)));
-        buttons.Controls.Add(CreateButton("Copy source URL", () => CopySourceUrl()));
-        root.Controls.Add(buttons, 0, 3);
-
-        _footer.Text = "Starting local audio bridge…";
-        _footer.Font = new Font("Segoe UI", 8.5F);
-        _footer.ForeColor = Color.FromArgb(159, 174, 197);
-        _footer.TextAlign = ContentAlignment.MiddleLeft;
-        root.Controls.Add(_footer, 0, 4);
+        buttons.Controls.Add(CreateButton("Health page", () => OpenUrl(DashboardUrl)));
+        buttons.Controls.Add(CreateButton("Copy source URL", CopySourceUrl));
+        bottom.Controls.Add(buttons);
+        root.Controls.Add(bottom, 0, 4);
 
         _connectionValue.Text = "Starting…";
-        _connectionDetail.Text = "Waiting for the local bridge";
+        _connectionDetail.Text = "Waiting for the Geode mod";
         _audioValue.Text = "Waiting…";
-        _audioDetail.Text = "Play a level to test audio";
+        _audioDetail.Text = "Play a level to check the audio";
         _songValue.Text = "No song yet";
         _songDetail.Text = "Choose a Streamlabs song in Jukebox";
+        _footer.Text = "Waiting for the local service";
     }
 
-    private static Panel CreateCard(string heading, Label value, Label detail)
+    private static void AddStatusRow(Panel parent, int y, string title, Label value, Label detail)
     {
-        var card = new Panel
+        var name = new Label
         {
-            Dock = DockStyle.Fill,
-            Margin = new Padding(0, 0, 10, 0),
-            BackColor = Color.FromArgb(24, 35, 55),
-            Padding = new Padding(14)
-        };
-        var title = new Label
-        {
-            Text = heading,
-            Font = new Font("Segoe UI Semibold", 8F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(145, 164, 192),
+            Text = title,
+            Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold),
+            ForeColor = MainText,
             AutoSize = true,
-            Location = new Point(14, 14)
+            Location = new Point(16, y)
         };
-        value.Font = new Font("Segoe UI Semibold", 15F, FontStyle.Bold);
-        value.ForeColor = Color.FromArgb(230, 238, 250);
-        value.AutoSize = false;
-        value.Location = new Point(14, 48);
-        value.Size = new Size(220, 30);
-        detail.Font = new Font("Segoe UI", 8.5F);
-        detail.ForeColor = Color.FromArgb(159, 174, 197);
+        detail.Font = new Font("Segoe UI", 8F);
+        detail.ForeColor = MutedText;
         detail.AutoSize = false;
-        detail.Location = new Point(14, 86);
-        detail.Size = new Size(220, 44);
-        card.Controls.Add(title);
-        card.Controls.Add(value);
-        card.Controls.Add(detail);
-        return card;
+        detail.Location = new Point(16, y + 22);
+        detail.Size = new Size(430, 20);
+        value.Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold);
+        value.ForeColor = MainText;
+        value.AutoSize = true;
+        value.Tag = "status-value";
+        value.Location = new Point(490, y + 4);
+        detail.Tag = "status-detail";
+        parent.Controls.AddRange(new Control[] { name, detail, value });
+    }
+
+    private static void AddSeparator(Panel parent, int y)
+    {
+        parent.Controls.Add(new Panel
+        {
+            BackColor = Line,
+            Location = new Point(16, y),
+            Size = new Size(620, 1),
+            Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top
+        });
     }
 
     private static Button CreateButton(string text, Action action, bool primary = false)
@@ -198,16 +244,17 @@ public sealed class BridgeWindow : Form
         {
             Text = text,
             AutoSize = true,
-            Height = 36,
+            Height = 34,
             Padding = new Padding(10, 0, 10, 0),
-            Margin = new Padding(0, 0, 10, 0),
+            Margin = new Padding(0, 0, 9, 0),
             FlatStyle = FlatStyle.Flat,
-            BackColor = primary ? Color.FromArgb(91, 126, 235) : Color.FromArgb(31, 45, 68),
-            ForeColor = Color.White,
+            BackColor = primary ? Color.FromArgb(73, 112, 87) : Surface,
+            ForeColor = MainText,
             Cursor = Cursors.Hand,
             Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold)
         };
-        button.FlatAppearance.BorderSize = 0;
+        button.FlatAppearance.BorderColor = primary ? Color.FromArgb(91, 137, 108) : Line;
+        button.FlatAppearance.BorderSize = 1;
         button.Click += (_, _) => action();
         return button;
     }
@@ -229,56 +276,55 @@ public sealed class BridgeWindow : Form
             var keyPresent = GetBool(root, "linkKeyPresent");
 
             _connectionValue.Text = connected ? "Connected" : "Not connected";
-            _connectionValue.ForeColor = connected ? Color.FromArgb(111, 226, 164) : Color.FromArgb(247, 190, 100);
+            _connectionValue.ForeColor = connected ? Green : Amber;
             _connectionDetail.Text = keyPresent
-                ? "Geometry Dash link key found"
-                : "Waiting for the Geode mod's link key";
+                ? "The Geode mod has supplied its local link key."
+                : "Waiting for the Geode mod's local link key.";
 
             _audioValue.Text = !captureEnabled ? "Capture off" : audioSeen ? "Audio detected" : "Waiting for audio";
-            _audioValue.ForeColor = !captureEnabled
-                ? Color.FromArgb(247, 190, 100)
-                : audioSeen ? Color.FromArgb(111, 226, 164) : Color.FromArgb(247, 190, 100);
+            _audioValue.ForeColor = !captureEnabled ? Amber : audioSeen ? Green : Amber;
             _audioDetail.Text = !captureEnabled
-                ? "Enable Streamlabs audio in the mod settings"
-                : audioSeen ? "Geometry Dash audio is reaching the bridge" : "Start or resume a level to test audio";
+                ? "Turn on Streamlabs audio in the mod settings."
+                : audioSeen ? "Geometry Dash audio is reaching the bridge." : "Start or resume a level to test it.";
 
             var track = SelectTrack(root);
             if (track is null)
             {
                 _songValue.Text = "No song yet";
-                _songDetail.Text = "Choose a Streamlabs song in Jukebox";
-                _songValue.ForeColor = Color.FromArgb(230, 238, 250);
+                _songDetail.Text = "Choose a Streamlabs song in Jukebox.";
+                _songValue.ForeColor = MutedText;
             }
             else
             {
                 var name = GetString(track.Value, "name", "Selected song");
                 var exists = GetBool(track.Value, "fileExists");
                 var playing = GetBool(track.Value, "playing");
-                _songValue.Text = name.Length > 20 ? name[..17] + "…" : name;
-                _songValue.ForeColor = exists && playing
-                    ? Color.FromArgb(111, 226, 164)
-                    : Color.FromArgb(247, 190, 100);
+                _songValue.Text = name.Length > 25 ? name[..22] + "…" : name;
+                _songValue.ForeColor = exists && playing ? Green : Amber;
                 _songDetail.Text = !exists
-                    ? "Waiting for the replacement audio file"
-                    : playing ? "File found • playing" : "File found • not playing";
+                    ? "Waiting for the replacement audio file."
+                    : playing ? "Audio file found · playing." : "Audio file found · not playing.";
             }
 
             var voicePackets = GetLong(root, "voicePacketsReceived");
-            var status = GetString(root, "status", "Bridge is running");
-            _footer.Text = $"{status}    •    Song packets received: {voicePackets:N0}    •    UDP 39022 / HTTP 39023";
-            _footer.ForeColor = connected ? Color.FromArgb(159, 174, 197) : Color.FromArgb(247, 190, 100);
+            _overall.Text = connected && keyPresent ? "Connection looks good" : "Waiting for Geometry Dash";
+            _overall.ForeColor = connected && keyPresent ? Green : Amber;
+            _footer.Text = $"Song packets received: {voicePackets:N0}  ·  UDP 39022  ·  HTTP 39023";
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
+            _overall.Text = "Starting local service…";
+            _overall.ForeColor = Amber;
             _connectionValue.Text = "Starting…";
-            _connectionValue.ForeColor = Color.FromArgb(247, 190, 100);
-            _connectionDetail.Text = "Waiting for the local web service";
+            _connectionValue.ForeColor = Amber;
+            _connectionDetail.Text = "Waiting for the local web service.";
             _audioValue.Text = "Not available";
-            _audioDetail.Text = "The bridge is still starting";
+            _audioValue.ForeColor = MutedText;
+            _audioDetail.Text = "Audio status will appear when the bridge is ready.";
             _songValue.Text = "Not available";
-            _songDetail.Text = "Song information will appear here";
-            _footer.Text = "Starting local audio bridge…";
-            _footer.ForeColor = Color.FromArgb(159, 174, 197);
+            _songValue.ForeColor = MutedText;
+            _songDetail.Text = "Song information will appear here.";
+            _footer.Text = "Waiting for StreamlabsBridge to finish starting…";
         }
         finally
         {
@@ -322,17 +368,19 @@ public sealed class BridgeWindow : Form
         }
 
         _bridgeFailed = true;
-        _connectionValue.Text = "Could not start";
-        _connectionValue.ForeColor = Color.FromArgb(255, 135, 135);
-        _connectionDetail.Text = "A required local port may already be in use";
+        _overall.Text = "Bridge could not start";
+        _overall.ForeColor = Red;
+        _connectionValue.Text = "Not running";
+        _connectionValue.ForeColor = Red;
+        _connectionDetail.Text = "A required local port may already be in use.";
         _audioValue.Text = "Unavailable";
-        _audioDetail.Text = "Close any other StreamlabsBridge.exe window";
+        _audioValue.ForeColor = MutedText;
+        _audioDetail.Text = "Close any other StreamlabsBridge window.";
         _songValue.Text = "Unavailable";
-        _songDetail.Text = "Restart this app after closing the other copy";
+        _songValue.ForeColor = MutedText;
+        _songDetail.Text = "Then start this app again.";
         _error.Text = exception.Message;
         _error.Visible = true;
-        _footer.Text = "Bridge did not start. Close another bridge instance, then try again.";
-        _footer.ForeColor = Color.FromArgb(255, 164, 164);
     }
 
     private static void OpenUrl(string url)
@@ -352,7 +400,7 @@ public sealed class BridgeWindow : Form
         try
         {
             Clipboard.SetText(SourceUrl);
-            MessageBox.Show("Browser Source URL copied to clipboard.", "Copied", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show("The Browser Source URL has been copied.", "Copied", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
         {
