@@ -709,7 +709,20 @@ $on_mod(Loaded) {
     offset_setting::initialize();
     enabled = Mod::get()->getSettingValue<bool>("enabled");
     auto pitchTarget = Mod::get()->getSettingValue<std::string>("pitch-shift");
-    pitchJustStreamlabs = pitchTarget == "Just Streamlabs" || pitchTarget == "Just OBS";
+    if (pitchTarget == "Just OBS") {
+        pitchTarget = "Just Streamlabs";
+        Mod::get()->setSettingValue<std::string>("pitch-shift", pitchTarget);
+    }
+    else if (pitchTarget == "Both game and OBS") {
+        pitchTarget = "Both game and Streamlabs";
+        Mod::get()->setSettingValue<std::string>("pitch-shift", pitchTarget);
+    }
+    pitchJustStreamlabs = pitchTarget == "Just Streamlabs";
+
+    auto updateMode = Mod::get()->getSettingValue<std::string>("update-mode");
+    if (updateMode == "Install when GD and OBS close") {
+        Mod::get()->setSettingValue<std::string>("update-mode", "Install when GD and Streamlabs close");
+    }
     audio_tap::enable(enabled);
 #ifdef _WIN32
     streamlabs_output::setOutputDevice(
