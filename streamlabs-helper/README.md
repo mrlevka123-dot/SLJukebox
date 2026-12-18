@@ -4,7 +4,7 @@ The Geode mod contains the Streamlabs output path. The Windows setup uses the mo
 
 ## Setup
 
-1. Install the Windows `local.separate_song.geode` mod through Geode.
+1. Install the Windows `local.separate_song.geode` file with Geode's **Install from file** option.
 2. In SL Jukebox settings, enable **Streamlabs audio output**.
 3. Select the Windows playback endpoint for the output. For VB-AUDIO Virtual Cable, choose **CABLE Input**.
 4. In Streamlabs Desktop, add **Audio Input Capture** and select the matching recording endpoint. For VB-AUDIO Virtual Cable, choose **CABLE Output**.
