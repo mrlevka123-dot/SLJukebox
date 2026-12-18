@@ -45,11 +45,11 @@
     h2 { margin:0; font-size:15px; font-weight:650; letter-spacing:-.01em; }
     .section-note { color:var(--quiet); font-size:11px; }
     .status-list { border-top:1px solid var(--line); }
-    .status-row { display:grid; grid-template-columns:38px minmax(0,1fr) auto; align-items:center; gap:12px; min-height:66px; padding:11px 4px; border-bottom:1px solid var(--line-soft); }
+    .status-row { display:grid; grid-template-columns:38px minmax(0,1fr) minmax(105px,auto); align-items:center; gap:12px; min-height:66px; padding:11px 4px; border-bottom:1px solid var(--line-soft); }
     .number { color:var(--quiet); font-size:11px; font-variant-numeric:tabular-nums; }
     .status-name { font-size:13px; font-weight:600; }
     .status-detail { margin-top:2px; color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
-    .status-value { color:var(--muted); font-size:12px; text-align:right; white-space:nowrap; }
+    .status-value { color:var(--muted); font-size:12px; text-align:right; white-space:normal; overflow-wrap:anywhere; }
     [data-tone="ok"] { color:var(--accent) !important; }
     [data-tone="warn"] { color:var(--warn) !important; }
     [data-tone="bad"] { color:var(--bad) !important; }
@@ -70,9 +70,16 @@
     body[data-safe="on"] .track-meta { display:none; }
     body[data-safe="on"] #key-detail { display:none; }
     body[data-safe="on"] .links a[href="/health.json"] { display:none; }
-    .bottom { display:flex; justify-content:space-between; align-items:center; gap:18px; margin-top:24px; }
+    .bottom { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px 18px; margin-top:24px; }
     .links { display:flex; flex-wrap:wrap; gap:17px; font-size:11px; }
     footer { color:var(--quiet); font-size:11px; text-align:right; }
+    @media (max-width:760px) {
+      .wrap { width:calc(100% - 32px); padding-top:26px; }
+      header { flex-wrap:wrap; }
+      .overall { margin:0 0 0 18px; }
+      .bottom { align-items:flex-start; }
+      footer { text-align:left; }
+    }
     @media (max-width:640px) {
       .wrap { width:calc(100% - 30px); padding-top:25px; }
       header { flex-direction:column; gap:8px; }
