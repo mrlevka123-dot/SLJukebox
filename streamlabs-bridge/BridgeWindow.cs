@@ -40,8 +40,8 @@ public sealed class BridgeWindow : Form
     {
         Text = "Streamlabs Jukebox Bridge";
         StartPosition = FormStartPosition.CenterScreen;
-        MinimumSize = new Size(700, 560);
-        Size = new Size(760, 570);
+        MinimumSize = new Size(700, 610);
+        Size = new Size(820, 650);
         BackColor = Page;
         ForeColor = MainText;
         Font = new Font("Segoe UI", 9F);
@@ -70,7 +70,7 @@ public sealed class BridgeWindow : Form
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 62));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 98));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 54));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 82));
         Controls.Add(root);
 
         var header = new Panel { Dock = DockStyle.Fill, BackColor = Page };
@@ -192,17 +192,18 @@ public sealed class BridgeWindow : Form
         _error.Size = new Size(660, 30);
         _error.Visible = false;
         notePanel.Controls.AddRange(new Control[] { noteTitle, note, _error });
+        notePanel.Resize += (_, _) => { note.Width = Math.Max(240, notePanel.ClientSize.Width); _error.Width = Math.Max(240, notePanel.ClientSize.Width); };
         root.Controls.Add(notePanel, 0, 3);
 
         var bottom = new Panel { Dock = DockStyle.Fill, BackColor = Page };
         var buttons = new FlowLayoutPanel
         {
-            Dock = DockStyle.Left,
-            AutoSize = true,
-            WrapContents = false,
+            Dock = DockStyle.Fill,
+            AutoSize = false,
+            WrapContents = true,
             FlowDirection = FlowDirection.LeftToRight,
             BackColor = Page,
-            Padding = new Padding(0, 8, 0, 0)
+            Padding = new Padding(0, 5, 0, 0)
         };
         buttons.Controls.Add(CreateButton("Open Streamlabs source", () => OpenUrl(SourceUrl), primary: true));
         buttons.Controls.Add(CreateButton("Health page", () => OpenUrl(DashboardUrl)));
@@ -212,8 +213,9 @@ public sealed class BridgeWindow : Form
         _footer.ForeColor = MutedText;
         _footer.AutoSize = false;
         _footer.TextAlign = ContentAlignment.MiddleRight;
-        _footer.Width = 245;
-        _footer.Dock = DockStyle.Right;
+        _footer.Height = 22;
+        _footer.Dock = DockStyle.Bottom;
+        _footer.TextAlign = ContentAlignment.MiddleLeft;
         bottom.Controls.Add(_footer);
         root.Controls.Add(bottom, 0, 4);
 
