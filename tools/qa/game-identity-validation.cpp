@@ -91,6 +91,21 @@ int main() {
         "every song a level declares is a candidate, as in Jukebox"
     );
     std::vector<MusicCandidate> songs{{123, "/songs/a.mp3"}, {456, "/nongs/song-b.mp3"}};
+    // A Streamlabs choice can be saved under a Jukebox song ID that is absent from
+    // the level's serialized ID list. The independent saved-choice scan must still
+    // associate the live FMOD Game path with that saved song ID.
+    std::vector<MusicCandidate> savedSelections{
+        {-37, "/resources/Deadlocked.mp3"}, {900, "/nongs/other-song.mp3"}
+    };
+    check(
+        songForPath("/resources/Deadlocked.mp3", savedSelections) == -37,
+        "saved Streamlabs selection resolves even when its ID is outside the level candidate list"
+    );
+    savedSelections.push_back({-38, "/resources/Deadlocked.mp3"});
+    check(
+        !songForPath("/resources/Deadlocked.mp3", savedSelections),
+        "global path resolution refuses an ambiguous shared Game path"
+    );
     check(songForPath("/songs/a.mp3", songs) == 123, "initial sound selects initial song");
     check(
         songForPath("/nongs/song-b.mp3", songs) == 456,
