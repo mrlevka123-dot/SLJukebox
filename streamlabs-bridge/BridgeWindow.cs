@@ -38,8 +38,8 @@ public sealed class BridgeWindow : Form
     {
         Text = "Streamlabs Jukebox Bridge";
         StartPosition = FormStartPosition.CenterScreen;
-        MinimumSize = new Size(700, 500);
-        Size = new Size(760, 540);
+        MinimumSize = new Size(700, 560);
+        Size = new Size(760, 570);
         BackColor = Page;
         ForeColor = MainText;
         Font = new Font("Segoe UI", 9F);
@@ -67,7 +67,7 @@ public sealed class BridgeWindow : Form
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 72));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 62));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 82));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 98));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 54));
         Controls.Add(root);
 
@@ -192,6 +192,13 @@ public sealed class BridgeWindow : Form
         buttons.Controls.Add(CreateButton("Health page", () => OpenUrl(DashboardUrl)));
         buttons.Controls.Add(CreateButton("Copy source URL", CopySourceUrl));
         bottom.Controls.Add(buttons);
+        _footer.Font = new Font("Segoe UI", 8F);
+        _footer.ForeColor = MutedText;
+        _footer.AutoSize = false;
+        _footer.TextAlign = ContentAlignment.MiddleRight;
+        _footer.Width = 245;
+        _footer.Dock = DockStyle.Right;
+        bottom.Controls.Add(_footer);
         root.Controls.Add(bottom, 0, 4);
 
         _connectionValue.Text = "Starting…";
@@ -309,7 +316,7 @@ public sealed class BridgeWindow : Form
             var voicePackets = GetLong(root, "voicePacketsReceived");
             _overall.Text = connected && keyPresent ? "Connection looks good" : "Waiting for Geometry Dash";
             _overall.ForeColor = connected && keyPresent ? Green : Amber;
-            _footer.Text = $"Song packets received: {voicePackets:N0}  ·  UDP 39022  ·  HTTP 39023";
+            _footer.Text = $"Packets: {voicePackets:N0}  ·  UDP 39022";
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
