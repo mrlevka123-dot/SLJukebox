@@ -747,7 +747,7 @@ void fill(Snapshot& state, LevelSongs const* songs, MusicSource const& source) {
     state.path.clear();
     state.song.clear();
     if (!songs) return;
-    // GD's own file, by full path: GD keeps built-in songs as names relative to its resources.
+
     auto gameSong = [&] {
         state.song = "In-game song";
         if (!source.path.empty())
@@ -757,75 +757,59 @@ void fill(Snapshot& state, LevelSongs const* songs, MusicSource const& source) {
         gameSong();
         return;
     }
-    if (source.path.empty()) {
-        // FMOD can report an empty file path while Jukebox replacement music is audible.
-        // Resolve only when this voice identifies exactly one ready OBS song choice.
-        // FMOD may put the level's main music voice on a non-zero channel too.
-        // Search all IDs belonging to the level, plus trigger IDs attached to this voice.
-        // A unique ready OBS selection is safe to use; multiple matches remain ambiguous.
-        std::vector<int> ids = *songs;
-        ids.insert(ids.end(), source.extraIDs.begin(), source.extraIDs.end());
-        std::sort(ids.begin(), ids.end());
-        ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+
+    // Build the complete set of IDs that can describe this voice. FMOD's file path
+    // is not always stable/identical to Jukebox's resolved game path (notably built-in
+    // Resources/*.mp3 tracks), so path matching is a hint, not the only identity.
+    std::vector<int> ids = *songs;
+    ids.insert(ids.end(), source.extraIDs.begin(), source.extraIDs.end());
+    std::sort(ids.begin(), ids.end());
+    ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+
+    auto uniqueReadyReplacement = [&]() -> std::optional<CachedPlayback> {
         std::optional<CachedPlayback> selected;
-        unsigned readyMatches = 0;
-        std::string diagnostic = fmt::format(
-            "Empty FMOD path on channel {}; level IDs [{}], voice IDs [{}]:",
-            state.channelID,
-            fmt::join(*songs, ","),
-            fmt::join(source.extraIDs, ",")
-        );
+        unsigned matches = 0;
         for (int id : ids) {
             auto const& cached = forPlayback(id);
-            diagnostic += fmt::format(
-                " id {} [picked={}, ready={}, path='{}', game='{}']",
-                id,
-                cached.obs.has_value(),
-                cached.obsReady,
-                cached.obs ? cached.obs->path : "",
-                cached.game.path
-            );
             if (!cached.obs || !cached.obsReady || cached.obs->path.empty()) continue;
-            ++readyMatches;
-            if (readyMatches == 1) selected = cached;
+            ++matches;
+            if (matches == 1) selected = cached;
             else selected.reset();
         }
-        static std::mutex diagnosticMutex;
-        static std::unordered_set<std::string> reported;
-        {
-            std::lock_guard lock(diagnosticMutex);
-            if (reported.insert(diagnostic).second)
-                log::warn("{}; ready replacement matches={}", diagnostic, readyMatches);
-        }
-        if (readyMatches == 1 && selected) {
-            state.song = selected->obs->name;
-            state.path = selected->obs->path;
-            state.offset += (selected->obs->offset - selected->game.offset) / 1000.0;
-            log::info("Resolved empty FMOD music path from Jukebox song ID on channel {}", state.channelID);
-        }
-        else if (readyMatches > 1) {
-            log::warn("Not resolving empty FMOD path: multiple ready Jukebox replacements match");
-        }
-        return;
-    }
-    std::vector<MusicCandidate> candidates;
-    for (auto const* ids : {songs, &source.extraIDs})
-        for (int id : *ids)
+        if (matches != 1) return std::nullopt;
+        return selected;
+    };
+
+    std::optional<int> matched;
+    if (!source.path.empty()) {
+        auto gamePath = normalizedMusicPath(source.path);
+        std::vector<MusicCandidate> candidates;
+        for (int id : ids)
             candidates.push_back({id, forPlayback(id).normalizedGamePath});
-    auto const gamePath = normalizedMusicPath(source.path);
-    auto matched = songForPath(gamePath, candidates);
-    if (!matched) {
-        gameSong();
+        matched = songForPath(gamePath, candidates);
+    }
+
+    // Prefer the exact FMOD-path match. If it doesn't match, use a unique selected
+    // Streamlabs song for this level/voice. This covers FMOD paths that differ from
+    // Jukebox's canonical path while refusing to guess when multiple replacements fit.
+    if (matched) {
+        auto const& cached = forPlayback(*matched);
+        if (cached.obs && cached.obsReady && !cached.obs->path.empty()) {
+            state.song = cached.obs->name;
+            state.path = cached.obs->path;
+            state.offset += (cached.obs->offset - cached.game.offset) / 1000.0;
+            return;
+        }
+    }
+
+    if (auto selected = uniqueReadyReplacement()) {
+        state.song = selected->obs->name;
+        state.path = selected->obs->path;
+        state.offset += (selected->obs->offset - selected->game.offset) / 1000.0;
         return;
     }
-    auto const& cached = forPlayback(*matched);
-    if (!cached.obs || !cached.obsReady) {
-        gameSong();
-        return;
-    }
-    state.song = cached.obs->name;
-    state.path = cached.obs->path;
-    state.offset += (cached.obs->offset - cached.game.offset) / 1000.0;
+
+    gameSong();
 }
 
 void initialize() {
