@@ -265,6 +265,8 @@ matjson::Value saved() {
     );
     if (legacy.isObject() && legacy.size() != 0) {
         Mod::get()->setSavedValue("streamlabs-selections", legacy);
+        // Clear the migrated key so a later intentional empty selection stays empty.
+        Mod::get()->setSavedValue("obs-selections", matjson::Value::object());
         return legacy;
     }
     return current.isObject() ? current : matjson::Value::object();
