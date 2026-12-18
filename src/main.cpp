@@ -690,6 +690,7 @@ static void sampleMusicOutsideLevels() {
 }
 
 $on_mod(Loaded) {
+    log::info("SL Jukebox resolver build: 1.3.4 (global Game-path fallback)");
     offset_setting::initialize();
     enabled = Mod::get()->getSettingValue<bool>("enabled");
     pitchJustObs = Mod::get()->getSettingValue<std::string>("pitch-shift") == "Just OBS";
