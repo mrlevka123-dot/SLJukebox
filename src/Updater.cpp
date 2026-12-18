@@ -22,7 +22,7 @@ using namespace geode::prelude;
 namespace ur = update_rules;
 
 namespace {
-constexpr auto RELEASES = "https://github.com/navinor/OBSJukebox/releases";
+constexpr auto RELEASES = "https://github.com/mrlevka123-dot/SLJukebox/releases";
 constexpr uint64_t MAX_SETUP = 200ull * 1024 * 1024;
 
 std::string baseUrl() {
@@ -174,7 +174,7 @@ bool matches(std::filesystem::path const& file, ur::FileEntry const& entry) {
 }
 
 std::string userAgent() {
-    return "OBSJukebox/" + ur::toString(running());
+    return "SLJukebox/" + ur::toString(running());
 }
 
 void refreshPanel();
