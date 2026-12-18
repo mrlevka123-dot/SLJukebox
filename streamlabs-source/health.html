@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Streamlabs Jukebox — Health</title>
+  <style>
+    :root { color-scheme: dark; font: 15px/1.5 "Segoe UI", Inter, system-ui, sans-serif; background:#0b1120; color:#e8eef8; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background:radial-gradient(900px 440px at 12% -10%,rgba(80,111,219,.22),transparent 62%),radial-gradient(700px 360px at 100% 0%,rgba(39,170,140,.10),transparent 58%),#0b1120; }
+    .wrap { width:min(1050px,calc(100% - 36px)); margin:0 auto; padding:42px 0 34px; }
+    header { display:flex; justify-content:space-between; align-items:flex-start; gap:20px; margin-bottom:30px; }
+    .eyebrow { color:#91a7cd; text-transform:uppercase; letter-spacing:.13em; font-size:11px; font-weight:700; }
+    h1 { margin:7px 0 5px; font-size:clamp(28px,4vw,38px); line-height:1.15; letter-spacing:-.04em; }
+    .sub { margin:0; color:#91a0b8; font-size:14px; }
+    .pill { display:inline-flex; align-items:center; gap:9px; white-space:nowrap; border:1px solid #293852; background:#141f33; color:#b8c5d9; border-radius:999px; padding:9px 13px; font-size:12px; font-weight:700; }
+    .dot { width:8px; height:8px; border-radius:50%; background:#e5ad59; box-shadow:0 0 0 4px rgba(229,173,89,.12); }
+    .pill[data-state="ok"] .dot { background:#57d69a; box-shadow:0 0 0 4px rgba(87,214,154,.12); }
+    .pill[data-state="bad"] .dot { background:#f27878; box-shadow:0 0 0 4px rgba(242,120,120,.12); }
+    .summary { border:1px solid #263650; background:linear-gradient(135deg,rgba(26,41,66,.94),rgba(17,27,45,.94)); border-radius:18px; padding:20px 22px; margin-bottom:18px; display:flex; align-items:center; justify-content:space-between; gap:20px; }
+    .summary strong { display:block; font-size:16px; margin-bottom:3px; }
+    .summary p { margin:0; color:#9aabc4; font-size:13px; }
+    .summary a,.links a { color:#b9c9ff; text-decoration:none; font-size:13px; }
+    .summary a { white-space:nowrap; }
+    .summary a:hover,.links a:hover { text-decoration:underline; }
+    .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin-bottom:18px; }
+    .card { min-height:152px; padding:18px; border:1px solid #24344e; background:rgba(18,29,48,.94); border-radius:16px; box-shadow:0 14px 35px rgba(0,0,0,.12); }
+    .card-title { color:#879bb9; letter-spacing:.1em; font-size:10px; font-weight:800; text-transform:uppercase; }
+    .value { margin:17px 0 5px; font-size:23px; line-height:1.2; font-weight:700; letter-spacing:-.025em; overflow-wrap:anywhere; }
+    .detail { margin:0; color:#91a0b8; font-size:12px; }
+    [data-tone="ok"] { color:#6ee0a6; } [data-tone="warn"] { color:#f0bd6d; } [data-tone="bad"] { color:#ff8585; }
+    .panel { border:1px solid #24344e; background:rgba(18,29,48,.94); border-radius:16px; padding:19px 20px; margin-bottom:18px; }
+    .panel-head { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
+    h2 { margin:0; font-size:16px; letter-spacing:-.02em; }
+    .muted { color:#8193ae; font-size:12px; }
+    .tracks { display:grid; gap:10px; }
+    .track { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:16px; align-items:center; padding:13px 14px; border:1px solid #263650; border-radius:12px; background:#101a2b; }
+    .track-name { font-weight:650; overflow-wrap:anywhere; }
+    .track-meta { margin-top:3px; color:#8799b4; font-size:12px; }
+    .track-state { color:#9aabc4; font-size:12px; text-align:right; white-space:nowrap; }
+    .empty { color:#8799b4; font-size:13px; padding:8px 0 2px; }
+    .stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+    .stat { border-radius:11px; background:#101a2b; padding:12px 14px; }
+    .stat span { display:block; color:#8193ae; font-size:11px; margin-bottom:3px; }
+    .stat strong { font-size:17px; font-weight:700; }
+    .links { display:flex; flex-wrap:wrap; gap:18px; padding:4px 2px 0; }
+    .links a { font-size:12px; }
+    footer { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; color:#677a98; font-size:11px; padding-top:5px; }
+    @media(max-width:760px) {
+      .wrap { padding-top:27px; } header { flex-direction:column; } .grid { grid-template-columns:1fr; }
+      .card { min-height:125px; } .value { margin-top:12px; } .stats { grid-template-columns:1fr; }
+      .summary { align-items:flex-start; flex-direction:column; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div>
+        <div class="eyebrow">Local audio bridge</div>
+        <h1>Streamlabs Jukebox</h1>
+        <p class="sub">A live view of your Geometry Dash connection and stream audio.</p>
+      </div>
+      <div class="pill" id="overall" data-state="loading"><span class="dot"></span><span id="overall-text">Checking bridge…</span></div>
+    </header>
+
+    <section class="summary">
+      <div>
+        <strong id="summary-title">Checking your setup</strong>
+        <p id="summary-text">This page refreshes automatically while the bridge is running.</p>
+      </div>
+      <a href="/" target="_blank" rel="noreferrer">Open Browser Source ↗</a>
+    </section>
+
+    <section class="grid" aria-label="Connection status">
+      <article class="card">
+        <div class="card-title">Geometry Dash</div>
+        <div class="value" id="connection-value" data-tone="warn">Checking…</div>
+        <p class="detail" id="connection-detail">Waiting for the local bridge</p>
+      </article>
+      <article class="card">
+        <div class="card-title">Audio capture</div>
+        <div class="value" id="audio-value" data-tone="warn">Checking…</div>
+        <p class="detail" id="audio-detail">Play a level to test audio capture</p>
+      </article>
+      <article class="card">
+        <div class="card-title">Geode link key</div>
+        <div class="value" id="key-value" data-tone="warn">Checking…</div>
+        <p class="detail" id="key-detail">Used to authenticate the local connection</p>
+      </article>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Replacement songs</h2><span class="muted" id="track-count">No channels yet</span></div>
+      <div class="tracks" id="tracks"><div class="empty">Start a Geometry Dash level to see the selected Streamlabs song here.</div></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Diagnostics</h2><span class="muted" id="updated">Waiting for first update</span></div>
+      <div class="stats">
+        <div class="stat"><span>Song packets received</span><strong id="packets">—</strong></div>
+        <div class="stat"><span>Last song packet</span><strong id="voice-age">—</strong></div>
+        <div class="stat"><span>Last connection packet</span><strong id="global-age">—</strong></div>
+      </div>
+    </section>
+
+    <nav class="links">
+      <a href="/health.json" target="_blank" rel="noreferrer">View raw diagnostic data</a>
+      <a href="/" target="_blank" rel="noreferrer">Open Streamlabs audio source</a>
+    </nav>
+    <footer><span>Only available on this PC · UDP 39022 · HTTP 39023</span><span id="refresh-state">Auto-refreshing every 1.5 seconds</span></footer>
+  </main>
+
+  <script>
+    const byId = id => document.getElementById(id);
+    const setValue = (id, value, tone = "neutral") => {
+      const node = byId(id); node.textContent = value; node.dataset.tone = tone;
+    };
+    const age = value => value == null ? "No data" : value < 1000 ? value + " ms ago" : (value / 1000).toFixed(1) + " s ago";
+    const makeTrack = track => {
+      const item = document.createElement("div"); item.className = "track";
+      const left = document.createElement("div");
+      const name = document.createElement("div"); name.className = "track-name";
+      name.textContent = track.name || ("Channel " + track.channel);
+      const meta = document.createElement("div"); meta.className = "track-meta";
+      meta.textContent = "Channel " + track.channel + " · " + (track.file || "No audio file path");
+      left.append(name, meta);
+      const state = document.createElement("div"); state.className = "track-state";
+      const found = !!track.fileExists; state.dataset.tone = found && track.playing ? "ok" : "warn";
+      state.textContent = !found ? "File not found" : track.playing ? "Playing" : track.active ? "Loaded · paused" : "Not active";
+      item.append(left, state); return item;
+    };
+
+    async function refresh() {
+      try {
+        const response = await fetch("/health.json?t=" + Date.now(), { cache: "no-store" });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const data = await response.json();
+        const connected = !!data.connected, audio = !!data.audioSeen, capture = !!data.captureEnabled, key = !!data.linkKeyPresent;
+        const tracks = Array.isArray(data.songTracks) ? data.songTracks : [];
+        const anyPlaying = tracks.some(track => track.fileExists && track.playing);
+        const healthy = connected && key && (audio || !capture);
+
+        byId("overall").dataset.state = healthy ? "ok" : connected || key ? "loading" : "bad";
+        byId("overall-text").textContent = healthy ? "Bridge connected" : connected ? "Partially connected" : "Waiting for Geometry Dash";
+        byId("summary-title").textContent = data.status || "Bridge is running";
+        byId("summary-text").textContent = healthy
+          ? anyPlaying ? "Your replacement song is available and playing." : "The bridge is connected. Start a level and choose a Streamlabs song to test playback."
+          : "Some parts of the connection are not ready yet. Start Geometry Dash and play a level to test the full setup.";
+
+        setValue("connection-value", connected ? "Connected" : "Not connected", connected ? "ok" : "warn");
+        byId("connection-detail").textContent = key ? "Geometry Dash authentication key found" : "Waiting for Geode to create its local key";
+        setValue("audio-value", !capture ? "Disabled" : audio ? "Audio detected" : "Waiting for audio", !capture ? "warn" : audio ? "ok" : "warn");
+        byId("audio-detail").textContent = !capture ? "Enable Streamlabs audio in the mod settings" : audio ? "Sound effects are reaching the bridge" : "Resume gameplay to test audio capture";
+        setValue("key-value", key ? "Available" : "Not found", key ? "ok" : "warn");
+        byId("key-detail").textContent = key ? "Local link authentication is ready" : "Start Geometry Dash with the mod enabled";
+
+        byId("track-count").textContent = tracks.length + (tracks.length === 1 ? " channel" : " channels");
+        const trackList = byId("tracks"); trackList.replaceChildren();
+        if (tracks.length) tracks.forEach(track => trackList.appendChild(makeTrack(track)));
+        else {
+          const empty = document.createElement("div"); empty.className = "empty";
+          empty.textContent = "No song channel has been received yet. Start a level and select a Streamlabs replacement song.";
+          trackList.appendChild(empty);
+        }
+
+        byId("packets").textContent = Number(data.voicePacketsReceived || 0).toLocaleString();
+        byId("voice-age").textContent = age(data.lastVoicePacketAgeMs);
+        byId("global-age").textContent = age(data.lastGlobalPacketAgeMs);
+        byId("updated").textContent = "Updated " + new Date().toLocaleTimeString();
+        byId("refresh-state").textContent = "Auto-refreshing every 1.5 seconds";
+      } catch (error) {
+        byId("overall").dataset.state = "bad";
+        byId("overall-text").textContent = "Bridge unavailable";
+        byId("summary-title").textContent = "Can't reach the audio bridge";
+        byId("summary-text").textContent = "Make sure StreamlabsBridge.exe is open and that another copy isn't already using the ports.";
+        setValue("connection-value", "Unavailable", "bad");
+        byId("connection-detail").textContent = error.message || "No response from localhost";
+        setValue("audio-value", "Unavailable", "bad");
+        byId("audio-detail").textContent = "The health service is not responding";
+        setValue("key-value", "Unknown", "warn");
+        byId("key-detail").textContent = "Start the bridge to check authentication";
+        byId("updated").textContent = "No connection";
+        byId("refresh-state").textContent = "Retrying automatically…";
+      }
+    }
+    refresh();
+    setInterval(refresh, 1500);
+  </script>
+</body>
+</html>
