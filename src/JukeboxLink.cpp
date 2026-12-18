@@ -259,7 +259,7 @@ matjson::Value saved() {
     );
     if (current.isObject() && current.size() != 0) return current;
 
-    // Preserve existing row selections when upgrading from the old OBS-branded mod.
+    // Preserve existing row selections when upgrading from the older mod version.
     auto legacy = Mod::get()->getSavedValue<matjson::Value>(
         "obs-selections", matjson::Value::object()
     );
@@ -485,9 +485,9 @@ CachedPlayback& forPlayback(int id) {
     value.game = active(id);
     value.normalizedGamePath = normalizedMusicPath(value.game.path);
     if (auto picked = choice(id)) {
-        value.obs = resolved(*picked);
-        value.obsReady = exists(value.obs->path);
-        if (value.obsReady) requests.erase(key(id, value.obs->uid));
+        value.streamlabs = resolved(*picked);
+        value.streamlabsReady = exists(value.streamlabs->path);
+        if (value.streamlabsReady) requests.erase(key(id, value.streamlabs->uid));
     }
     return playback.insert_or_assign(id, std::move(value)).first->second;
 }
@@ -778,7 +778,7 @@ void refreshUI() {
         paint(cell);
 }
 
-// Rows get their OBS checkbox on entry, so a new list or search rebuild never draws a frame of
+// Rows get their Streamlabs checkbox on entry, so a new list or search rebuild never draws a frame of
 // Jukebox's plain layout. Runs on every node, so it checks types rather than calling getID().
 void observeList(CCNode* node) {
     if (inGameplay()) return;
@@ -945,7 +945,7 @@ void initialize() {
                 c->name = meta->name;
                 store(*c);
             }
-            log::info("Jukebox song cached for OBS: {}", meta->name);
+            log::info("Jukebox song cached for Streamlabs: {}", meta->name);
         })
         .leak();
     jukebox::event::SongDownloadFailed()
