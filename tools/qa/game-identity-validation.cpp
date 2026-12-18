@@ -76,6 +76,14 @@ int main() {
     check(primarySongID(123, 19) == 123, "positive explicit song ID is preserved");
     check(primarySongID(-3000, 19) == -3000, "negative explicit song ID is preserved");
     check(primarySongID(0, 19) == -20, "built-in audio track maps to its negative Jukebox ID");
+    std::vector<int> triggerIDs;
+    appendSongID(triggerIDs, 123);
+    appendSongID(triggerIDs, -3000);
+    appendSongID(triggerIDs, 0);
+    check(
+        triggerIDs == std::vector<int>({123, -3000}),
+        "song trigger candidates preserve negative custom IDs and ignore the empty ID"
+    );
 
     auto ids = levelSongIDs(-1, "123,456,123,-2,0,invalid,12oops,2147483648,");
     check(
