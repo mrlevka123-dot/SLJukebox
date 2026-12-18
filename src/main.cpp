@@ -207,6 +207,8 @@ static matjson::Value streamlabsLevelOffsets() {
     );
     if (legacy.isObject() && legacy.size() != 0) {
         Mod::get()->setSavedValue("streamlabs-level-offsets", legacy);
+        // Clear the old key so resetting all offsets cannot restore stale values.
+        Mod::get()->setSavedValue("obs-level-offsets", matjson::Value::object());
         return legacy;
     }
     return values.isObject() ? values : matjson::Value::object();
