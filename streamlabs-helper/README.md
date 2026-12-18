@@ -1,26 +1,23 @@
-# SLJukebox Windows audio output
+# SL Jukebox Windows audio output
 
-The Geode mod includes an early Windows WASAPI output path for Streamlabs Desktop. The intended setup needs **only the `.geode` mod plus Streamlabs Desktop you already use**—no OBS Studio, VB-CABLE, virtual audio cable, or separate helper EXE.
+The Geode mod contains the Streamlabs output path. The Windows setup uses the mod's WASAPI playback output and Streamlabs Desktop's regular **Audio Input Capture** source. The helper executable in this folder is for developer tests only.
 
-## Geode-integrated Streamlabs output (Windows)
+## Setup
 
-1. Install the Windows `local.separate_song.geode` artifact from the latest successful **Native builds** workflow.
-2. Open Streamlabs Desktop and add **Application Audio Capture** as a source.
-3. In that source's properties, select **Geometry Dash**.
-4. In Streamlabs audio settings, disable the global **Desktop Audio** source if it would duplicate the game audio.
-5. In Geometry Dash, open SL Jukebox settings and enable **Streamlabs audio output**.
-6. Choose a replacement song in Jukebox and start a level. Check the Streamlabs mixer meter.
+1. Install the Windows `local.separate_song.geode` mod through Geode.
+2. In SL Jukebox settings, enable **Streamlabs audio output**.
+3. Select the Windows playback endpoint for the output. For VB-AUDIO Virtual Cable, choose **CABLE Input**.
+4. In Streamlabs Desktop, add **Audio Input Capture** and select the matching recording endpoint. For VB-AUDIO Virtual Cable, choose **CABLE Output**.
+5. In Jukebox, select a Game song for Geometry Dash and a Streamlabs song for the captured output.
 
-The mod sends its replacement-music audio through Windows shared-mode WASAPI using the normal Windows Multimedia output. Streamlabs' built-in Application Audio Capture is intended to capture the Geometry Dash process, so the sound should not require a separate virtual device. This path has not yet had a user-side acceptance test; if Streamlabs does not show the audio meter, report that before installing any extra software.
-
-Streamlabs' official guide for this source: https://streamlabs.com/content-hub/post/how-to-use-application-audio-capture
+The path sends replacement music to the selected Windows playback device using shared-mode WASAPI. It does not require Streamlabs Application Audio Capture or a standalone helper executable.
 
 ## Current limitations
 
-- This first integrated pass renders the primary music voice only.
-- Secondary music voices, effects audio, and exact pitch-shifter parity are not yet integrated.
-- The output currently requires the Windows default Multimedia endpoint to expose 48 kHz stereo 32-bit float.
-- No user-side Streamlabs/Geometry Dash acceptance test has been performed yet.
+- The integrated output is Windows-only.
+- It currently streams the selected replacement music voice; secondary music voices and sound effects are not mixed into this output.
+- Exact pitch-shifter parity with every other Geometry Dash mod is not yet guaranteed.
+- User-side acceptance testing is still required for each supported Windows audio device.
 
 ## Developer-only helper tests
 
@@ -32,7 +29,3 @@ Build on Windows with CMake and Visual Studio:
 cmake -S streamlabs-helper -B build/streamlabs-helper -A x64
 cmake --build build/streamlabs-helper --config Release
 ```
-
-The CI workflow `Streamlabs Windows audio helper` builds the helper and runs the protocol smoke test. The standalone EXE only tests local file decoding to the default Windows audio endpoint; it does not test Geometry Dash packet reception or song synchronization.
-
-The existing OBS transport/plugin path remains available for users who still use OBS Studio.
