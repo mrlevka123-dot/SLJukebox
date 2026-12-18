@@ -13,7 +13,7 @@ struct Readiness {
 void initialize();
 void shutdown();
 // Warns once per session, from the main menu, when Jukebox isn't the version this mod is built for
-// and OBS follows game audio.
+// and the separate output follows game audio.
 void showVersionNotice();
 void refreshUI();
 
