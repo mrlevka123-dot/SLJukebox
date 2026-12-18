@@ -6,14 +6,14 @@
   },
   "id": "local.separate_song",
   "name": "SL Jukebox",
-  "version": "v1.3.4",
+  "version": "v1.3.5",
   "developers": [
     "Navinor",
     "babbur"
   ],
-  "description": "Send Geometry Dash replacement music to a separate Windows audio output for Streamlabs Desktop. The existing OBS integration remains available.",
+  "description": "Send Geometry Dash replacement music to Streamlabs Desktop through a separate Windows audio output. OBS Studio is not required.",
   "links": {
-    "source": "https://github.com/navinor/OBSJukebox"
+    "source": "https://github.com/mrlevka123-dot/SLJukebox"
   },
   "issues": {
     "info": "Report problems on GitHub.",
@@ -29,14 +29,14 @@
       "type": "string",
       "name": "Pitch shift applies to",
       "description": "Determines whether pitch shifting set by other mods affects your game and the separate Jukebox audio output, or just the separate output.",
-      "default": "Both game and OBS",
+      "default": "Both game and Streamlabs",
       "one-of": [
-        "Both game and OBS",
-        "Just OBS"
+        "Both game and Streamlabs",
+        "Just Streamlabs"
       ]
     },
     "offset": {
-      "type": "custom:obs-offset",
+      "type": "custom:streamlabs-offset",
       "name": "Song offset (seconds)",
       "default": 0
     },
@@ -47,7 +47,7 @@
       "default": "Ask me",
       "one-of": [
         "Ask me",
-        "Install when GD and OBS close",
+        "Install when GD and Streamlabs close",
         "Install right away",
         "Don't check"
       ]
