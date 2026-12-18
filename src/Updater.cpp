@@ -397,7 +397,7 @@ void startUpdate(bool restart, bool viaNotice) {
                                 return;
                             }
                             if (!restart) {
-                                notify("SL Jukebox: Update installs when GD and OBS close");
+                                notify("SL Jukebox: Update installs when GD and Streamlabs close");
                                 return;
                             }
                             if (!viaNotice) {
@@ -518,9 +518,9 @@ void check(ur::Mode mode) {
         log::warn("update.json has an unexpected form");
         return;
     }
-    bool obs = update_platform::audioHostRunning();
-    Loader::get()->queueInMainThread([o = Offer{*manifest, text, *signature}, obs, mode]() mutable {
-        decide(std::move(o), obs, mode);
+    bool audioHost = update_platform::audioHostRunning();
+    Loader::get()->queueInMainThread([o = Offer{*manifest, text, *signature}, audioHost, mode]() mutable {
+        decide(std::move(o), audioHost, mode);
     });
 }
 
@@ -663,7 +663,7 @@ void onMainMenu(MenuLayer* menu) {
                   ur::Notice::Repair})
                 pendingNotices.push_back(ur::noticeText(notice, panelVersion));
             for (auto text :
-                 {"SL Jukebox: Update installs when GD and OBS close",
+                 {"SL Jukebox: Update installs when GD and Streamlabs close",
                   "SL Jukebox: Updating. GD will restart.",
                   "SL Jukebox: Close GD and Streamlabs to update",
                   "SL Jukebox: Close GD and Streamlabs to finish updating"})
