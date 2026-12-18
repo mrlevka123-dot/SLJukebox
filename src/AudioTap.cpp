@@ -25,7 +25,7 @@ void warnKeptTap() {
     if (logged) return;
     logged = true;
     log::warn(
-        "OBS effects tap could not be retired from FMOD's graph; keeping it as a pass-through "
+        "Legacy audio-plugin effects tap could not be retired from FMOD's graph; keeping it as a pass-through "
         "until the game exits"
     );
 }
@@ -76,7 +76,7 @@ struct Tap {
                 auto released = dsp->release();
                 if (removed != FMOD_OK || released != FMOD_OK)
                     log::warn(
-                        "OBS effects tap teardown: remove returned {}, release returned {}",
+                        "Legacy audio-plugin effects tap teardown: remove returned {}, release returned {}",
                         int(removed),
                         int(released)
                     );
@@ -169,7 +169,7 @@ struct Tap {
         rate = engine->m_sampleRate > 0 ? engine->m_sampleRate : 44100;
         FMOD_DSP_DESCRIPTION description{};
         description.pluginsdkversion = FMOD_PLUGIN_SDK_VERSION;
-        std::strncpy(description.name, id ? "OBS calibration" : "OBS effects", 31);
+        std::strncpy(description.name, id ? "Audio calibration" : "Separate-output effects", 31);
         description.version = 0x10000;
         description.numinputbuffers = 1;
         description.numoutputbuffers = 1;
@@ -269,14 +269,14 @@ void install() {
         retrySeconds = std::min(retrySeconds * 2, 30u);
         if (!attachFailureLogged) {
             attachFailureLogged = true;
-            log::error("OBS effects tap could not attach; retrying with backoff");
+            log::error("Legacy audio-plugin effects tap could not attach; retrying with backoff");
         }
         return;
     }
     effects = tap;
     attachFailureLogged = false;
     retrySeconds = 1;
-    log::info("OBS effects tap attached at {} Hz", effects->rate);
+    log::info("Legacy audio-plugin effects tap attached at {} Hz", effects->rate);
 #ifdef OBS_JUKEBOX_QA
     static bool const calibrate = std::getenv("SEPARATE_SONG_CALIBRATE") != nullptr;
     if (calibrate) {
