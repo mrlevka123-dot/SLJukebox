@@ -11,13 +11,13 @@
     "Navinor",
     "babbur"
   ],
-  "description": "Send Geometry Dash replacement music to Streamlabs Desktop through a separate Windows audio output. OBS Studio is not required.",
+  "description": "Send Geometry Dash replacement music to Streamlabs Desktop through a separate Windows audio output.",
   "links": {
     "source": "https://github.com/mrlevka123-dot/SLJukebox"
   },
   "issues": {
     "info": "Report problems on GitHub.",
-    "url": "https://github.com/navinor/OBSJukebox/issues"
+    "url": "https://github.com/mrlevka123-dot/SLJukebox/issues"
   },
   "settings": {
     "enabled": {
