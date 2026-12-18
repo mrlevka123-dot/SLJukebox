@@ -37,6 +37,8 @@ The Geode package declares the Jukebox and Node IDs dependencies. Install/enable
 
 The companion listens only on localhost. It receives authenticated UDP packets on port 39022 and serves the browser source and selected local song files on port 39023.
 
+The Windows bridge opens a small desktop window with live connection/audio/song status and buttons for opening the Browser Source, opening the health dashboard, and copying the Browser Source URL. The visual health dashboard is at `http://127.0.0.1:39023/health`; raw diagnostic JSON is at `http://127.0.0.1:39023/health.json`.
+
 ## Development status
 
 **Experimental — not release-ready.** This feature branch restores per-song Streamlabs routing controls and the native bridge status window and adds file playback in the Browser Source. The Geode build, bridge build, audio synchronization, file-format compatibility, and live Streamlabs playback still need CI and manual verification before this should replace an installed working build.
