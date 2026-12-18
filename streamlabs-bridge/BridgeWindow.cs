@@ -23,6 +23,8 @@ public sealed class BridgeWindow : Form
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 1800 };
     private bool _polling;
     private bool _bridgeFailed;
+    private bool _streamerSafeMode = true;
+    private readonly CheckBox _safeMode = new();
 
     private readonly Label _connectionValue = new();
     private readonly Label _connectionDetail = new();
@@ -89,7 +91,21 @@ public sealed class BridgeWindow : Form
             AutoSize = true,
             Location = new Point(14, 17)
         };
-        header.Controls.AddRange(new Control[] { mark, eyebrow, title });
+        _safeMode.Text = "Streamer Safe Mode";
+        _safeMode.Checked = true;
+        _safeMode.AutoSize = true;
+        _safeMode.ForeColor = Green;
+        _safeMode.BackColor = Page;
+        _safeMode.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        _safeMode.Location = new Point(500, 14);
+        _safeMode.CheckedChanged += (_, _) =>
+        {
+            _streamerSafeMode = _safeMode.Checked;
+            _safeMode.ForeColor = _streamerSafeMode ? Green : MutedText;
+            _footer.Text = _streamerSafeMode ? "Safe mode on · private diagnostics hidden" : "Detailed diagnostics visible";
+        };
+        header.Resize += (_, _) => _safeMode.Left = Math.Max(280, header.ClientSize.Width - _safeMode.Width - 4);
+        header.Controls.AddRange(new Control[] { mark, eyebrow, title, _safeMode });
         root.Controls.Add(header, 0, 0);
 
         var summary = new Panel { Dock = DockStyle.Fill, BackColor = Surface, Padding = new Padding(15, 0, 15, 0) };
@@ -316,7 +332,7 @@ public sealed class BridgeWindow : Form
             var voicePackets = GetLong(root, "voicePacketsReceived");
             _overall.Text = connected && keyPresent ? "Connection looks good" : "Waiting for Geometry Dash";
             _overall.ForeColor = connected && keyPresent ? Green : Amber;
-            _footer.Text = $"Packets: {voicePackets:N0}  ·  UDP 39022";
+            _footer.Text = _streamerSafeMode ? "Streamer Safe Mode · private diagnostics hidden" : $"Packets: {voicePackets:N0}  ·  UDP 39022";
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
@@ -386,7 +402,7 @@ public sealed class BridgeWindow : Form
         _songValue.Text = "Unavailable";
         _songValue.ForeColor = MutedText;
         _songDetail.Text = "Then start this app again.";
-        _error.Text = exception.Message;
+        _error.Text = _streamerSafeMode ? "The bridge could not start. Check that another copy is not already running." : exception.Message;
         _error.Visible = true;
     }
 
