@@ -764,15 +764,15 @@ void fill(Snapshot& state, LevelSongs const* songs, MusicSource const& source) {
         else ids = source.extraIDs;
         std::sort(ids.begin(), ids.end());
         ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
-        CachedPlayback const* selected = nullptr;
+        std::optional<CachedPlayback> selected;
         for (int id : ids) {
             auto const& cached = forPlayback(id);
             if (!cached.obs || !cached.obsReady || cached.obs->path.empty()) continue;
             if (selected) {
-                selected = nullptr;
+                selected.reset();
                 break;
             }
-            selected = &cached;
+            selected = cached;
         }
         if (selected) {
             state.song = selected->obs->name;
