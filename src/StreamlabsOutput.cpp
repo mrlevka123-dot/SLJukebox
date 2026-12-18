@@ -118,19 +118,20 @@ void run() {
             s = latest;
         }
 
-        // Channel 0 is Geometry Dash's primary level/menu music voice. Other channels and
-        // the effects bus are deliberately not mixed in this first Geode-integrated pass.
+        // Stream the currently published replacement voice regardless of its FMOD music
+        // channel. Geometry Dash can place level music on channels other than channel 0.
+        // Effects remain separate and are not mixed into this replacement-music output.
         static std::string lastSourceState;
         std::string sourceState = !s.enabled ? "mod disabled" :
             !s.playing ? "music not playing" :
-            s.channelID != 0 ? "music is on a non-primary channel" :
             s.path.empty() ? "replacement audio path is empty" : "streaming replacement music";
         if (sourceState != lastSourceState) {
             geode::log::info("Streamlabs audio source: {}{}", sourceState,
-                sourceState == "streaming replacement music" ? " (" + s.path + ")" : "");
+                sourceState == "streaming replacement music" ?
+                    " (channel " + std::to_string(s.channelID) + ": " + s.path + ")" : "");
             lastSourceState = sourceState;
         }
-        if (!s.enabled || !s.playing || s.channelID != 0 || s.path.empty()) {
+        if (!s.enabled || !s.playing || s.path.empty()) {
             decoder.close();
             openedPath.clear();
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
