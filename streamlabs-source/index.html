@@ -59,11 +59,11 @@
         audio.addEventListener("loadedmetadata", () => syncTrack(track));
         audio.addEventListener("playing", () => {
           if (debug && track.state)
-            setStatus("connected", `Playing OBS song: ${track.state.name || "selected track"}`);
+            setStatus("connected", `Playing Streamlabs song: ${track.state.name || "selected track"}`);
         });
         audio.addEventListener("error", () => {
           if (debug && track.state)
-            setStatus("error", `Could not load OBS song: ${track.state.name || "selected track"}`);
+            setStatus("error", `Could not load Streamlabs song: ${track.state.name || "selected track"}`);
         });
         audio.addEventListener("timeupdate", () => {
           const s = track.state;
@@ -196,7 +196,7 @@
               else if (message.type === "song") {
                 if (debug)
                   setStatus(message.active && message.playing ? "connected" : "error",
-                    `OBS track ${message.channel}: ${message.name || "unknown"} — file ${message.active ? "found" : "missing"}, ${message.playing ? "playing" : "not playing"}`);
+                    `Streamlabs track ${message.channel}: ${message.name || "unknown"} — file ${message.active ? "found" : "missing"}, ${message.playing ? "playing" : "not playing"}`);
                 applySong(message);
               }
               else if (message.type === "songs-reset" || message.type === "capture")
