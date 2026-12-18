@@ -1,6 +1,6 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/PauseLayer.hpp>
-#include "ObsVolume.hpp"
+#include "StreamlabsVolume.hpp"
 #include <algorithm>
 
 using namespace geode::prelude;
@@ -22,9 +22,9 @@ static SliderCallback retarget(Slider* slider, SliderCallback callback) {
     return previous;
 }
 
-class $modify(ObsJukeboxPauseVolume, PauseLayer) {
+class $modify(StreamlabsJukeboxPauseVolume, PauseLayer) {
     struct Fields {
-        bool obs = false;
+        bool streamlabs = false;
         // Retained, so the toggle never touches a freed node if another mod removes or replaces
         // these after setup. It then only changes the detached nodes.
         Ref<Slider> music;
@@ -53,12 +53,12 @@ class $modify(ObsJukeboxPauseVolume, PauseLayer) {
         // The toggle shares main-layer with the sliders, so GD 2.2091's hide-UI button hides it too.
         auto layer = fields->music->getParent();
         auto menu = CCMenu::create();
-        menu->setID("obs-volume-menu"_spr);
+        menu->setID("streamlabs-volume-menu"_spr);
         menu->setPosition(ccp(0, 0));
         fields->button =
             ButtonSprite::create("Game", 54, true, "bigFont.fnt", "GJ_button_01.png", 22, .45f);
         auto button = CCMenuItemSpriteExtra::create(
-            fields->button, this, menu_selector(ObsJukeboxPauseVolume::onVolumeTarget)
+            fields->button, this, menu_selector(StreamlabsJukeboxPauseVolume::onVolumeTarget)
         );
         button->setID("volume-target-toggle"_spr);
 
@@ -99,24 +99,24 @@ class $modify(ObsJukeboxPauseVolume, PauseLayer) {
 
     void onVolumeTarget(CCObject*) {
         auto fields = m_fields.self();
-        fields->obs = !fields->obs;
-        fields->button->setString(fields->obs ? "OBS" : "Game");
-        auto color = fields->obs ? ccc3(120, 210, 255) : ccc3(255, 255, 255);
+        fields->streamlabs = !fields->streamlabs;
+        fields->button->setString(fields->streamlabs ? "Streamlabs" : "Game");
+        auto color = fields->streamlabs ? ccc3(120, 210, 255) : ccc3(255, 255, 255);
         fields->button->setColor(color);
         if (fields->musicIcon) fields->musicIcon->setColor(color);
         if (fields->effectsIcon) fields->effectsIcon->setColor(color);
         auto audio = FMODAudioEngine::sharedEngine();
-        fields->music->setValue(fields->obs ? obs_volume::music() : audio->getBackgroundMusicVolume());
-        fields->effects->setValue(fields->obs ? obs_volume::effects() : audio->m_sfxVolume);
+        fields->music->setValue(fields->streamlabs ? streamlabs_volume::music() : audio->getBackgroundMusicVolume());
+        fields->effects->setValue(fields->streamlabs ? streamlabs_volume::effects() : audio->m_sfxVolume);
         fields->music->updateBar();
         fields->effects->updateBar();
-        // Game callbacks are saved on each switch to OBS, so another mod's callback is restored.
-        // One set while in OBS is dropped: it may forward to our handler and change the OBS volume.
-        if (fields->obs) {
+        // Game callbacks are saved on each switch to Streamlabs, so another mod's callback is restored.
+        // One set while in Streamlabs is dropped: it may forward to our handler and change the Streamlabs volume.
+        if (fields->streamlabs) {
             fields->gameMusic =
-                retarget(fields->music, {this, menu_selector(ObsJukeboxPauseVolume::onObsMusic)});
+                retarget(fields->music, {this, menu_selector(StreamlabsJukeboxPauseVolume::onStreamlabsMusic)});
             fields->gameEffects =
-                retarget(fields->effects, {this, menu_selector(ObsJukeboxPauseVolume::onObsEffects)});
+                retarget(fields->effects, {this, menu_selector(StreamlabsJukeboxPauseVolume::onStreamlabsEffects)});
         }
         else {
             retarget(fields->music, fields->gameMusic);
@@ -124,11 +124,11 @@ class $modify(ObsJukeboxPauseVolume, PauseLayer) {
         }
     }
 
-    void onObsMusic(CCObject*) {
-        obs_volume::setMusic(m_fields->music->getValue());
+    void onStreamlabsMusic(CCObject*) {
+        streamlabs_volume::setMusic(m_fields->music->getValue());
     }
 
-    void onObsEffects(CCObject*) {
-        obs_volume::setEffects(m_fields->effects->getValue());
+    void onStreamlabsEffects(CCObject*) {
+        streamlabs_volume::setEffects(m_fields->effects->getValue());
     }
 };
