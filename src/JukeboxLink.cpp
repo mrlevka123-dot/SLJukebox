@@ -759,9 +759,11 @@ void fill(Snapshot& state, LevelSongs const* songs, MusicSource const& source) {
     if (source.path.empty()) {
         // FMOD can report an empty file path while Jukebox replacement music is audible.
         // Resolve only when this voice identifies exactly one ready OBS song choice.
-        std::vector<int> ids;
-        if (state.channelID == 0 && !songs->empty()) ids.push_back(songs->front());
-        else ids = source.extraIDs;
+        // FMOD may put the level's main music voice on a non-zero channel too.
+        // Search all IDs belonging to the level, plus trigger IDs attached to this voice.
+        // A unique ready OBS selection is safe to use; multiple matches remain ambiguous.
+        std::vector<int> ids = *songs;
+        ids.insert(ids.end(), source.extraIDs.begin(), source.extraIDs.end());
         std::sort(ids.begin(), ids.end());
         ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
         std::optional<CachedPlayback> selected;
