@@ -13,7 +13,7 @@ Choose one song for Geometry Dash and a different replacement song for your Stre
 
 ## Installation
 
-1. Install **SL Jukebox** (`local.separate_song.geode`) through Geode.
+1. Install the **`local.separate_song.geode`** file with Geode's **Install from file** option.
 2. Install Jukebox 3.9.x and Node IDs from Geode's mod list if you do not already have them.
 3. In Geode's mod settings, enable **Streamlabs audio output**.
 4. Choose the Windows playback endpoint that Streamlabs should receive. For VB-AUDIO Virtual Cable, select **CABLE Input**.
