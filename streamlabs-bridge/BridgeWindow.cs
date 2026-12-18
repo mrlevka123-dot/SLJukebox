@@ -169,7 +169,7 @@ public sealed class BridgeWindow : Form
         var notePanel = new Panel { Dock = DockStyle.Fill, BackColor = Page, Padding = new Padding(0, 11, 0, 0) };
         var noteTitle = new Label
         {
-            Text = "A note about the connection",
+            Text = "Privacy",
             Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold),
             ForeColor = MainText,
             AutoSize = true,
@@ -177,7 +177,7 @@ public sealed class BridgeWindow : Form
         };
         var note = new Label
         {
-            Text = "Everything stays on this computer. The bridge uses UDP 39022 for the mod and HTTP 39023 for the Browser Source and status page.",
+            Text = "Audio is handled locally on this computer. No Streamlabs account login or password is needed.",
             Font = new Font("Segoe UI", 8.5F),
             ForeColor = MutedText,
             AutoSize = false,
@@ -332,7 +332,7 @@ public sealed class BridgeWindow : Form
             var voicePackets = GetLong(root, "voicePacketsReceived");
             _overall.Text = connected && keyPresent ? "Connection looks good" : "Waiting for Geometry Dash";
             _overall.ForeColor = connected && keyPresent ? Green : Amber;
-            _footer.Text = _streamerSafeMode ? "Streamer Safe Mode · private diagnostics hidden" : $"Packets: {voicePackets:N0}  ·  UDP 39022";
+            _footer.Text = _streamerSafeMode ? "Streamer Safe Mode · private diagnostics hidden" : $"Packets received: {voicePackets:N0}";
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
