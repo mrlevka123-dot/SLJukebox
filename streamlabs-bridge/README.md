@@ -1,40 +1,37 @@
 # Streamlabs Desktop audio bridge
 
-The supported development path is the .NET 8 companion in this folder. It receives authenticated audio from the standalone Geometry Dash Geode capture mod, aligns the music and effects streams using the mod's clock-sync packets, mixes them into 48 kHz stereo PCM, and serves the result to a normal Streamlabs Desktop Browser Source.
+The .NET 8 companion receives authenticated Geometry Dash song metadata, clock synchronization, and sound-effects PCM from the Geode mod. It serves selected song files to the Streamlabs Browser Source and mixes the captured SFX bus into 48 kHz stereo PCM.
 
 ## Requirements
 
 - Windows 10 or 11 (x64)
 - .NET 8 SDK
-- Geometry Dash with this branch's standalone Geode capture mod installed and enabled
+- Geometry Dash 2.2091 with Geode 6.1.x
+- This branch's Streamlabs Jukebox mod, Fleeym Jukebox 3.9.x, and Node IDs 1.23.x
 - Streamlabs Desktop
 
 ## Run from the repository
-
-From the repository root:
 
 ```powershell
 dotnet run --project streamlabs-bridge/StreamlabsBridge.csproj
 ```
 
 Keep the console window open while streaming. The companion listens only on loopback:
-- HTTP/browser page: `http://127.0.0.1:39023/`
-- WebSocket audio: `ws://127.0.0.1:39023/audio`
-- Geometry Dash UDP: `127.0.0.1:39022`
+- HTTP/browser page and selected song files: http://127.0.0.1:39023/
+- WebSocket audio and song updates: ws://127.0.0.1:39023/audio
+- Geometry Dash UDP: 127.0.0.1:39022
 
-In Streamlabs Desktop, add a **Browser Source** and set its URL to `http://127.0.0.1:39023/`. Set its dimensions to fit your scene; the page is transparent. To show diagnostic status, append `?debug=1` to the URL.
+In Streamlabs Desktop, add a **Browser Source** and set its URL to http://127.0.0.1:39023/. To show diagnostic status, append ?debug=1.
 
-## Audio and security
+## Routing
 
-- Authenticates the mod's song, clock-sync, and audio packets with the per-user HMAC-SHA256 link key.
-- Keeps the UDP listener and HTTP/WebSocket server bound to `127.0.0.1`; it is not exposed to the LAN.
-- Checks the WebSocket Origin against the bundled browser page's loopback origin to block unrelated websites from opening the audio socket.
-- Uses clock probes to translate the game's monotonic timestamps to the companion's clock.
-- Mixes the independent music and sound-effects buses on a shared 48 kHz timeline.
-- Sends 10 ms stereo float32 PCM blocks to an AudioWorklet in the browser source.
-- The browser source prebuffers audio and bounds its queue to limit latency.
+- Geometry Dash continues playing the Game-selected song locally.
+- The additional OBS checkbox in the Jukebox list selects the separate song that the Browser Source plays.
+- Each active FMOD music channel is synchronized using its song path, playback position, rate, offset, volume, and loop metadata.
+- The raw mixed music bus is not mixed into Streamlabs, preventing the Game song from being doubled.
+- Sound effects remain captured from the FMOD global bus and are mixed by the companion.
 
-The key is created by the Geode mod at `%LOCALAPPDATA%\OBS Jukebox\link-key`. The folder name is retained for compatibility with the capture mod.
+The companion only serves local file paths received in authenticated packets from the loopback Geode mod. It is not exposed to the LAN. The link key is created at %LOCALAPPDATA%\OBS Jukebox\link-key; the directory name is retained for compatibility.
 
 ## Build
 
@@ -43,4 +40,4 @@ dotnet build streamlabs-bridge/StreamlabsBridge.csproj -c Release
 dotnet publish streamlabs-bridge/StreamlabsBridge.csproj -c Release -r win-x64 --self-contained true
 ```
 
-This is still a development build. It has not yet been verified in a live Streamlabs Desktop / Geometry Dash session, and no signed installer is available yet.
+This is still an experimental development build. Validate song formats, file seeking, audio synchronization, pause/resume, level changes, SFX volume, and long sessions before relying on it live.
