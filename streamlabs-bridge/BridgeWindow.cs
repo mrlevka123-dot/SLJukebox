@@ -29,6 +29,7 @@ public sealed class BridgeWindow : Form
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 1800 };
     private bool _polling;
     private bool _bridgeFailed;
+    private string _bridgeErrorDetails = "";
     private bool _streamerSafeMode = true;
     private TableLayoutPanel? _setupLayout;
     private readonly ToolTip _toolTip = new() { ShowAlways = true };
@@ -469,7 +470,7 @@ public sealed class BridgeWindow : Form
             if (_bridgeFailed)
                 _error.Text = _streamerSafeMode
                     ? "Bridge failed to start. Close any other copy and retry."
-                    : "Check the error details in the bridge log.";
+                    : _bridgeErrorDetails;
         };
 
         _footer.Text = "Private diagnostics hidden";
@@ -652,6 +653,7 @@ public sealed class BridgeWindow : Form
         }
 
         _bridgeFailed = true;
+        _bridgeErrorDetails = exception.Message;
         _overall.Text = "Bridge could not start";
         _overall.ForeColor = Bad;
         _connectionValue.Text = "Not running";
