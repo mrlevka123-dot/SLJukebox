@@ -254,7 +254,10 @@
         localStorage.setItem(safeStorageKey, safeToggle.checked ? "on" : "off");
       } catch { }
     };
-    safeToggle.addEventListener("change", applySafeMode);
+    safeToggle.addEventListener("change", () => {
+      applySafeMode();
+      refresh();
+    });
     applySafeMode();
 
     const setText = (id, value) => {
@@ -281,7 +284,7 @@
 
       const meta = document.createElement("div");
       meta.className = "track-meta";
-      meta.textContent = "Channel " + track.channel + " · " + (track.file || "No audio file path");
+      meta.textContent = track.filePath || ("Channel " + track.channel + " · " + (track.file || "No file path"));
       left.append(name, meta);
 
       const state = document.createElement("div");
@@ -302,7 +305,8 @@
       if (refreshing) return;
       refreshing = true;
       try {
-        const response = await fetch("/health.json", { cache: "no-store" });
+        const statusUrl = safeToggle.checked ? "/health.json" : "/health.json?details=1";
+        const response = await fetch(statusUrl, { cache: "no-store" });
         if (!response.ok) throw new Error("Status request failed");
         const data = await response.json();
 
