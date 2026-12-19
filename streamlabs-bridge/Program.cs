@@ -205,6 +205,7 @@ sealed class LocalBridge {
                     playing = pair.Value.Playing,
                     file = Path.GetFileName(pair.Value.Path),
                     filePath = pair.Value.Path,
+                    fileSupported = IsSupportedAudioPath(pair.Value.Path),
                     fileExists = !string.IsNullOrEmpty(pair.Value.Path) && File.Exists(pair.Value.Path)
                 }
                 : new {
@@ -213,6 +214,7 @@ sealed class LocalBridge {
                     active = pair.Value.Active,
                     playing = pair.Value.Playing,
                     file = Path.GetFileName(pair.Value.Path),
+                    fileSupported = IsSupportedAudioPath(pair.Value.Path),
                     fileExists = !string.IsNullOrEmpty(pair.Value.Path) && File.Exists(pair.Value.Path)
                 }).ToArray();
         }
@@ -404,6 +406,7 @@ sealed class LocalBridge {
             ".wav" => "audio/wav",
             ".m4a" or ".mp4" => "audio/mp4",
             ".aac" => "audio/aac",
+            ".flac" => "audio/flac",
             _ => "application/octet-stream"
         };
         return Results.File(path, contentType, enableRangeProcessing: true);
@@ -422,7 +425,8 @@ sealed class LocalBridge {
             extension.Equals(".wav".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
             extension.Equals(".m4a".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
             extension.Equals(".mp4".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
-            extension.Equals(".aac".AsSpan(), StringComparison.OrdinalIgnoreCase);
+            extension.Equals(".aac".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".flac".AsSpan(), StringComparison.OrdinalIgnoreCase);
     }
 
     private static float SafeVolume(float value) =>
