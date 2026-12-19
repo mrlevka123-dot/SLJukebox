@@ -12,7 +12,6 @@ public sealed class BridgeWindow : Form
     private const string HealthUrl = "http://127.0.0.1:39023/health.json";
 
     private static readonly Color Canvas = Color.FromArgb(6, 8, 18);
-    private static readonly Color SidebarColor = Color.FromArgb(9, 13, 27);
     private static readonly Color GlassInset = Color.FromArgb(15, 22, 43);
     private static readonly Color GlassLine = Color.FromArgb(55, 75, 125);
     private static readonly Color MainText = Color.FromArgb(245, 247, 255);
@@ -31,6 +30,8 @@ public sealed class BridgeWindow : Form
     private bool _polling;
     private bool _bridgeFailed;
     private bool _streamerSafeMode = true;
+    private TableLayoutPanel? _setupLayout;
+    private readonly ToolTip _toolTip = new() { ShowAlways = true };
 
     private readonly CheckBox _safeMode = new();
     private readonly Label _connectionValue = new();
@@ -48,7 +49,7 @@ public sealed class BridgeWindow : Form
         Text = "Streamlabs Jukebox Bridge";
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(860, 600);
-        Size = new Size(980, 680);
+        Size = new Size(1024, 700);
         BackColor = Canvas;
         ForeColor = MainText;
         Font = new Font("Segoe UI", 9F);
@@ -168,123 +169,6 @@ public sealed class BridgeWindow : Form
         return bar;
     }
 
-    private Control BuildSidebar()
-    {
-        var shell = new GlassPanel(ElectricBlue)
-        {
-            Dock = DockStyle.Fill,
-            Padding = new Padding(13, 17, 13, 13),
-            Margin = new Padding(0, 0, 12, 0)
-        };
-        var layout = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 1,
-            RowCount = 3,
-            BackColor = Color.Transparent,
-            Margin = new Padding(0)
-        };
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 27));
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 82));
-
-        layout.Controls.Add(new Label
-        {
-            Text = "BRIDGE",
-            Dock = DockStyle.Fill,
-            ForeColor = MutedText,
-            Font = new Font("Segoe UI", 7.5F, FontStyle.Bold),
-            TextAlign = ContentAlignment.MiddleLeft
-        }, 0, 0);
-
-        var nav = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.TopDown,
-            WrapContents = false,
-            BackColor = Color.Transparent,
-            Padding = new Padding(0, 10, 0, 0),
-            Margin = new Padding(0)
-        };
-        nav.Controls.Add(CreateNavButton("Refresh status", true, async () => await RefreshStatusAsync()));
-        layout.Controls.Add(nav, 0, 1);
-
-        var local = new GlassPanel(Good)
-        {
-            Dock = DockStyle.Fill,
-            Padding = new Padding(9, 8, 9, 7),
-            Margin = new Padding(0)
-        };
-        var localLayout = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 1,
-            RowCount = 2,
-            BackColor = Color.Transparent
-        };
-        localLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
-        localLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        var localTitle = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false,
-            BackColor = Color.Transparent,
-            Margin = new Padding(0)
-        };
-        localTitle.Controls.Add(new Panel
-        {
-            BackColor = Good,
-            Size = new Size(7, 7),
-            Margin = new Padding(0, 7, 7, 0)
-        });
-        localTitle.Controls.Add(new Label
-        {
-            Text = "LOCAL ONLY",
-            AutoSize = true,
-            ForeColor = Good,
-            Font = new Font("Segoe UI", 7.2F, FontStyle.Bold),
-            Margin = new Padding(0, 3, 0, 0)
-        });
-        localLayout.Controls.Add(localTitle, 0, 0);
-        localLayout.Controls.Add(new Label
-        {
-            Text = "Runs on this PC.\nNo account login.",
-            Dock = DockStyle.Fill,
-            ForeColor = MutedText,
-            Font = new Font("Segoe UI", 7.8F),
-            TextAlign = ContentAlignment.TopLeft
-        }, 0, 1);
-        local.Controls.Add(localLayout);
-        layout.Controls.Add(local, 0, 2);
-        shell.Controls.Add(layout);
-        return shell;
-    }
-
-    private Button CreateNavButton(string text, bool selected, Action action)
-    {
-        var button = new Button
-        {
-            Text = text,
-            Width = 158,
-            Height = 40,
-            TextAlign = ContentAlignment.MiddleLeft,
-            Padding = new Padding(12, 0, 0, 0),
-            Margin = new Padding(0, 0, 0, 8),
-            FlatStyle = FlatStyle.Flat,
-            BackColor = selected ? Color.FromArgb(24, 31, 69) : SidebarColor,
-            ForeColor = selected ? MainText : MutedText,
-            Cursor = Cursors.Hand,
-            Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold)
-        };
-        button.FlatAppearance.BorderSize = selected ? 1 : 0;
-        button.FlatAppearance.BorderColor = selected ? ElectricBlue : GlassLine;
-        button.FlatAppearance.MouseOverBackColor = Color.FromArgb(29, 34, 75);
-        button.FlatAppearance.MouseDownBackColor = Color.FromArgb(42, 39, 105);
-        button.Click += (_, _) => action();
-        return button;
-    }
-
     private Control BuildWorkspace()
     {
         var workspace = new TableLayoutPanel
@@ -297,11 +181,11 @@ public sealed class BridgeWindow : Form
             Margin = new Padding(0),
             AutoScroll = true
         };
-        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 54));
-        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 166));
-        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 100));
+        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));
+        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 152));
+        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 112));
         workspace.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 72));
+        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 80));
 
         workspace.Controls.Add(BuildPageHeading(), 0, 0);
         workspace.Controls.Add(BuildStatusCards(), 0, 1);
@@ -359,7 +243,9 @@ public sealed class BridgeWindow : Form
 
         grid.Controls.Add(CreateStatusCard("01  /  GAME", "Geometry Dash", _connectionValue, _connectionDetail, ElectricBlue), 0, 0);
         grid.Controls.Add(CreateStatusCard("02  /  AUDIO", "Capture", _audioValue, _audioDetail, Cyan), 1, 0);
-        grid.Controls.Add(CreateStatusCard("03  /  TRACK", "Replacement song", _songValue, _songDetail, Magenta), 2, 0);
+        var trackCard = CreateStatusCard("03  /  TRACK", "Replacement song", _songValue, _songDetail, Magenta);
+        trackCard.Margin = new Padding(0);
+        grid.Controls.Add(trackCard, 2, 0);
         return grid;
     }
 
@@ -425,8 +311,7 @@ public sealed class BridgeWindow : Form
             try
             {
                 Clipboard.SetText($"{titleText}: {value.Text} — {detail.Text}");
-                var tip = new ToolTip { ShowAlways = true };
-                tip.Show("Status copied", card, Math.Max(0, card.Width / 2), Math.Max(0, card.Height / 2), 1100);
+                _toolTip.Show("Status copied", card, Math.Max(0, card.Width / 2), Math.Max(0, card.Height / 2), 1100);
             }
             catch { }
         }
@@ -452,12 +337,15 @@ public sealed class BridgeWindow : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 2,
+            RowCount = 3,
             BackColor = Color.Transparent,
             Margin = new Padding(0)
         };
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 20));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 0));
+        _setupLayout = layout;
+
         layout.Controls.Add(new Label
         {
             Text = "SETUP",
@@ -485,12 +373,13 @@ public sealed class BridgeWindow : Form
         _error.Text = "";
         _error.Visible = false;
         _error.ForeColor = Bad;
-        _error.Dock = DockStyle.Bottom;
+        _error.Dock = DockStyle.Fill;
         _error.Height = 22;
         _error.Font = new Font("Segoe UI", 8F);
         _error.AutoEllipsis = true;
+        layout.Controls.Add(_error, 0, 2);
+
         panel.Controls.Add(layout);
-        panel.Controls.Add(_error);
         return panel;
     }
 
@@ -557,53 +446,55 @@ public sealed class BridgeWindow : Form
             BackColor = Color.Transparent,
             Margin = new Padding(0)
         };
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 25));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         _safeMode.Text = "Streamer Safe Mode";
         _safeMode.Checked = true;
-        _safeMode.AutoSize = false;
-        _safeMode.Size = new Size(154, 23);
-        _safeMode.MinimumSize = new Size(154, 23);
+        _safeMode.AutoSize = true;
         _safeMode.ForeColor = Cyan;
         _safeMode.BackColor = Color.Transparent;
         _safeMode.Cursor = Cursors.Hand;
-        _safeMode.Margin = new Padding(0, 0, 12, 0);
+        _safeMode.Anchor = AnchorStyles.Left;
+        _safeMode.Margin = new Padding(0, 4, 8, 0);
         _safeMode.Padding = new Padding(0);
         _safeMode.AccessibleName = "Streamer Safe Mode";
         _safeMode.AccessibleDescription = "Hides private diagnostic details from the bridge interface.";
-        var safeTip = new ToolTip();
-        safeTip.SetToolTip(_safeMode, "Hides detailed diagnostics and error information.");
+        _toolTip.SetToolTip(_safeMode, "Hides detailed diagnostics and error information.");
         _safeMode.CheckedChanged += (_, _) =>
         {
             _streamerSafeMode = _safeMode.Checked;
             _safeMode.ForeColor = _streamerSafeMode ? Cyan : MutedText;
             _footer.Text = _streamerSafeMode ? "Private diagnostics hidden" : "Diagnostics visible";
+            if (_bridgeFailed)
+                _error.Text = _streamerSafeMode
+                    ? "Bridge failed to start. Close any other copy and retry."
+                    : "Check the error details in the bridge log.";
         };
 
         _footer.Text = "Private diagnostics hidden";
-        _footer.Dock = DockStyle.None;
+        _footer.Dock = DockStyle.Fill;
         _footer.AutoSize = false;
-        _footer.Width = 280;
-        _footer.Height = 22;
+        _footer.Height = 24;
         _footer.ForeColor = MutedText;
         _footer.Font = new Font("Segoe UI", 7.5F);
         _footer.TextAlign = ContentAlignment.MiddleLeft;
         _footer.AutoEllipsis = true;
         _footer.Margin = new Padding(0);
 
-        var modeRow = new FlowLayoutPanel
+        var modeRow = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false,
+            ColumnCount = 2,
+            RowCount = 1,
             BackColor = Color.Transparent,
             Margin = new Padding(0),
-            Padding = new Padding(0),
-            AutoScroll = false
+            Padding = new Padding(0)
         };
-        modeRow.Controls.Add(_safeMode);
-        modeRow.Controls.Add(_footer);
+        modeRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 178));
+        modeRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        modeRow.Controls.Add(_safeMode, 0, 0);
+        modeRow.Controls.Add(_footer, 1, 0);
 
         var actions = new TableLayoutPanel
         {
@@ -776,6 +667,12 @@ public sealed class BridgeWindow : Form
             ? "Bridge failed to start. Close any other copy and retry."
             : exception.Message;
         _error.Visible = true;
+        if (_setupLayout is not null)
+        {
+            _setupLayout.RowStyles[2].SizeType = SizeType.Absolute;
+            _setupLayout.RowStyles[2].Height = 24;
+            _setupLayout.PerformLayout();
+        }
     }
 
     private static void OpenUrl(string url)
@@ -807,6 +704,7 @@ public sealed class BridgeWindow : Form
     {
         _timer.Stop();
         _http.Dispose();
+        _toolTip.Dispose();
         base.OnFormClosing(e);
     }
 }
