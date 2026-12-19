@@ -10,14 +10,17 @@ public sealed class BridgeWindow : Form
     private const string DashboardUrl = "http://127.0.0.1:39023/health";
     private const string HealthUrl = "http://127.0.0.1:39023/health.json";
 
-    private static readonly Color Page = Color.FromArgb(29, 31, 34);
-    private static readonly Color Surface = Color.FromArgb(38, 41, 45);
-    private static readonly Color Line = Color.FromArgb(57, 61, 65);
-    private static readonly Color MainText = Color.FromArgb(235, 235, 230);
-    private static readonly Color MutedText = Color.FromArgb(164, 168, 164);
-    private static readonly Color Green = Color.FromArgb(166, 215, 180);
-    private static readonly Color Amber = Color.FromArgb(230, 189, 120);
-    private static readonly Color Red = Color.FromArgb(229, 139, 131);
+    // Magnific-inspired palette: cinematic charcoal, warm off-white, and restrained hot-pink.
+    private static readonly Color Page = Color.FromArgb(16, 16, 16);
+    private static readonly Color Surface = Color.FromArgb(31, 31, 31);
+    private static readonly Color Line = Color.FromArgb(58, 55, 56);
+    private static readonly Color MainText = Color.FromArgb(244, 243, 239);
+    private static readonly Color MutedText = Color.FromArgb(177, 172, 168);
+    private static readonly Color Green = Color.FromArgb(255, 88, 174);
+    private static readonly Color Amber = Color.FromArgb(224, 194, 157);
+    private static readonly Color Red = Color.FromArgb(255, 116, 145);
+    private static readonly Color Pink = Color.FromArgb(255, 88, 174);
+    private static readonly Color ToolIndigo = Color.FromArgb(79, 105, 242);
 
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(2) };
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 1800 };
@@ -77,16 +80,16 @@ public sealed class BridgeWindow : Form
         var mark = new Panel { BackColor = Green, Location = new Point(0, 3), Size = new Size(4, 43) };
         var eyebrow = new Label
         {
-            Text = "STREAMLABS  ·  LOCAL AUDIO",
+            Text = "STREAMLABS  /  LOCAL AUDIO",
             Font = new Font("Segoe UI", 8F, FontStyle.Bold),
-            ForeColor = MutedText,
+            ForeColor = Pink,
             AutoSize = true,
             Location = new Point(16, 0)
         };
         var title = new Label
         {
             Text = "Jukebox bridge",
-            Font = new Font("Segoe UI Semibold", 20F, FontStyle.Bold),
+            Font = new Font("Segoe UI Semibold", 22F, FontStyle.Bold),
             ForeColor = MainText,
             AutoSize = true,
             Location = new Point(14, 17)
@@ -307,17 +310,17 @@ public sealed class BridgeWindow : Form
             Padding = new Padding(10, 0, 10, 0),
             Margin = new Padding(0, 0, 9, 0),
             FlatStyle = FlatStyle.Flat,
-            BackColor = primary ? Color.FromArgb(73, 112, 87) : Surface,
+            BackColor = primary ? ToolIndigo : Surface,
             ForeColor = MainText,
             Cursor = Cursors.Hand,
             Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold)
         };
-        button.FlatAppearance.BorderColor = primary ? Color.FromArgb(91, 137, 108) : Line;
+        button.FlatAppearance.BorderColor = primary ? ToolIndigo : Line;
         button.FlatAppearance.BorderSize = 1;
         button.FlatAppearance.MouseOverBackColor = primary
-            ? Color.FromArgb(88, 132, 101) : Color.FromArgb(49, 53, 57);
+            ? Color.FromArgb(99, 122, 250) : Color.FromArgb(47, 43, 45);
         button.FlatAppearance.MouseDownBackColor = primary
-            ? Color.FromArgb(61, 96, 73) : Color.FromArgb(31, 34, 37);
+            ? Color.FromArgb(61, 80, 196) : Color.FromArgb(24, 22, 23);
         button.Click += (_, _) => action();
         return button;
     }
