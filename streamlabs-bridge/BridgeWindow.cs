@@ -101,14 +101,13 @@ public sealed class BridgeWindow : Form
         var bar = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 2,
+            ColumnCount = 1,
             RowCount = 1,
             BackColor = Color.Transparent,
-            Padding = new Padding(24, 10, 28, 8),
+            Padding = new Padding(20, 7, 24, 7),
             Margin = new Padding(0)
         };
         bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
         var identity = new FlowLayoutPanel
         {
@@ -122,8 +121,8 @@ public sealed class BridgeWindow : Form
 
         var mark = new GlassPanel(Violet)
         {
-            Size = new Size(42, 42),
-            Margin = new Padding(0, 4, 12, 0),
+            Size = new Size(40, 40),
+            Margin = new Padding(0, 3, 10, 0),
             Padding = new Padding(0)
         };
         mark.Controls.Add(new Label
@@ -138,7 +137,7 @@ public sealed class BridgeWindow : Form
 
         var titles = new TableLayoutPanel
         {
-            Size = new Size(300, 48),
+            Size = new Size(300, 44),
             ColumnCount = 1,
             RowCount = 2,
             BackColor = Color.Transparent,
@@ -165,22 +164,7 @@ public sealed class BridgeWindow : Form
         identity.Controls.Add(mark);
         identity.Controls.Add(titles);
 
-        _safeMode.Text = "Streamer Safe Mode";
-        _safeMode.Checked = true;
-        _safeMode.AutoSize = true;
-        _safeMode.ForeColor = Cyan;
-        _safeMode.BackColor = Color.Transparent;
-        _safeMode.Anchor = AnchorStyles.Right;
-        _safeMode.Margin = new Padding(12, 14, 0, 0);
-        _safeMode.CheckedChanged += (_, _) =>
-        {
-            _streamerSafeMode = _safeMode.Checked;
-            _safeMode.ForeColor = _streamerSafeMode ? Cyan : MutedText;
-            _footer.Text = _streamerSafeMode ? "Safe Mode enabled" : "Diagnostics visible";
-        };
-
         bar.Controls.Add(identity, 0, 0);
-        bar.Controls.Add(_safeMode, 1, 0);
         return bar;
     }
 
@@ -562,8 +546,8 @@ public sealed class BridgeWindow : Form
         var panel = new GlassPanel(Violet)
         {
             Dock = DockStyle.Fill,
-            Padding = new Padding(13, 7, 13, 7),
-            Margin = new Padding(0, 5, 0, 0)
+            Padding = new Padding(11, 6, 11, 6),
+            Margin = new Padding(0, 4, 0, 0)
         };
         var layout = new TableLayoutPanel
         {
@@ -573,15 +557,53 @@ public sealed class BridgeWindow : Form
             BackColor = Color.Transparent,
             Margin = new Padding(0)
         };
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 21));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 25));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        _footer.Text = "Safe Mode enabled";
-        _footer.Dock = DockStyle.Fill;
+        _safeMode.Text = "Streamer Safe Mode";
+        _safeMode.Checked = true;
+        _safeMode.AutoSize = false;
+        _safeMode.Size = new Size(154, 23);
+        _safeMode.MinimumSize = new Size(154, 23);
+        _safeMode.ForeColor = Cyan;
+        _safeMode.BackColor = Color.Transparent;
+        _safeMode.Cursor = Cursors.Hand;
+        _safeMode.Margin = new Padding(0, 0, 12, 0);
+        _safeMode.Padding = new Padding(0);
+        _safeMode.AccessibleName = "Streamer Safe Mode";
+        _safeMode.AccessibleDescription = "Hides private diagnostic details from the bridge interface.";
+        var safeTip = new ToolTip();
+        safeTip.SetToolTip(_safeMode, "Hides detailed diagnostics and error information.");
+        _safeMode.CheckedChanged += (_, _) =>
+        {
+            _streamerSafeMode = _safeMode.Checked;
+            _safeMode.ForeColor = _streamerSafeMode ? Cyan : MutedText;
+            _footer.Text = _streamerSafeMode ? "Private diagnostics hidden" : "Diagnostics visible";
+        };
+
+        _footer.Text = "Private diagnostics hidden";
+        _footer.Dock = DockStyle.None;
+        _footer.AutoSize = false;
+        _footer.Width = 280;
+        _footer.Height = 22;
         _footer.ForeColor = MutedText;
         _footer.Font = new Font("Segoe UI", 7.5F);
         _footer.TextAlign = ContentAlignment.MiddleLeft;
         _footer.AutoEllipsis = true;
+        _footer.Margin = new Padding(0);
+
+        var modeRow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            BackColor = Color.Transparent,
+            Margin = new Padding(0),
+            Padding = new Padding(0),
+            AutoScroll = false
+        };
+        modeRow.Controls.Add(_safeMode);
+        modeRow.Controls.Add(_footer);
 
         var actions = new TableLayoutPanel
         {
@@ -598,7 +620,7 @@ public sealed class BridgeWindow : Form
         actions.Controls.Add(CreateButton("Health Dashboard", () => OpenUrl(DashboardUrl), false), 1, 0);
         actions.Controls.Add(CreateButton("Copy URL", CopySourceUrl, false), 2, 0);
 
-        layout.Controls.Add(_footer, 0, 0);
+        layout.Controls.Add(modeRow, 0, 0);
         layout.Controls.Add(actions, 0, 1);
         panel.Controls.Add(layout);
         return panel;
