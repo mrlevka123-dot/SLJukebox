@@ -890,7 +890,7 @@ internal sealed class GlowCanvas : Panel
 
     protected override void OnPaintBackground(PaintEventArgs e)
     {
-        e.Graphics.Clear(Color.FromArgb(8, 11, 22));
+        e.Graphics.Clear(Color.FromArgb(7, 9, 18));
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
         using var blue = new SolidBrush(Color.FromArgb(30, 70, 105, 210));
         using var violet = new SolidBrush(Color.FromArgb(28, 126, 76, 195));
@@ -917,7 +917,7 @@ internal sealed class GlassPanel : Panel
         DoubleBuffered = true;
         // Opaque panel backing prevents transparent child controls from showing stale
         // text or controls underneath the glass surface.
-        BackColor = Color.FromArgb(16, 23, 39);
+        BackColor = Color.FromArgb(12, 18, 31);
         ResizeRedraw = true;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
     }
@@ -931,14 +931,15 @@ internal sealed class GlassPanel : Panel
         using var path = Rounded(rect, 13);
         using var fill = new LinearGradientBrush(
             rect,
-            // Match the Health Dashboard's darker navy glass cards.
-            Color.FromArgb(255, 43, 52, 81),
-            Color.FromArgb(255, 22, 29, 48),
+            // Match the dashboard's very dark navy glass cards:
+            // subtle lighter upper edge, near-black blue lower surface.
+            Color.FromArgb(255, 30, 40, 62),
+            Color.FromArgb(255, 14, 21, 36),
             LinearGradientMode.Vertical);
         e.Graphics.FillPath(fill, path);
         using var gloss = new LinearGradientBrush(
             new Rectangle(0, 0, Math.Max(1, rect.Width), Math.Max(1, rect.Height / 2)),
-            Color.FromArgb(25, 255, 255, 255),
+            Color.FromArgb(15, 255, 255, 255),
             Color.FromArgb(0, 255, 255, 255),
             LinearGradientMode.Vertical);
         e.Graphics.SetClip(path);
@@ -955,9 +956,9 @@ internal sealed class GlassPanel : Panel
         if (rect.Width <= 0 || rect.Height <= 0) return;
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
         using var path = Rounded(rect, 13);
-        using var border = new Pen(Color.FromArgb(92, _glowColor), 1F);
+        using var border = new Pen(Color.FromArgb(66, _glowColor), 1F);
         e.Graphics.DrawPath(border, path);
-        using var highlight = new Pen(Color.FromArgb(40, 255, 255, 255), 1F);
+        using var highlight = new Pen(Color.FromArgb(22, 255, 255, 255), 1F);
         e.Graphics.DrawLine(highlight, 16, 1, Math.Max(16, rect.Width - 16), 1);
     }
 
