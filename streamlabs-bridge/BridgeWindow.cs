@@ -701,8 +701,8 @@ public sealed class BridgeWindow : Form
             _overall.Text = connected && keyPresent ? "Connected" : "Waiting for Geometry Dash";
             _overall.ForeColor = connected && keyPresent ? Good : Waiting;
             _footer.Text = _streamerSafeMode
-                ? "Safe Mode enabled"
-                : $"Packets: {voicePackets:N0}";
+                ? "Private diagnostics hidden"
+                : $"Diagnostics visible · packets: {voicePackets:N0}";
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
