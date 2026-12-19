@@ -290,8 +290,10 @@
       const state = document.createElement("div");
       state.className = "track-state";
       const found = !!track.fileExists;
-      state.dataset.tone = found && track.playing ? "ok" : "warn";
-      state.textContent = !found ? "File not found"
+      const supported = track.fileSupported !== false;
+      state.dataset.tone = found && supported && track.playing ? "ok" : "warn";
+      state.textContent = !supported ? "Unsupported format"
+        : !found ? "File not found"
         : track.playing ? "Playing"
         : track.active ? "Loaded, paused" : "Not active";
       item.append(left, state);
