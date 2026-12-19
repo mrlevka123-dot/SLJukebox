@@ -86,17 +86,14 @@ public sealed class BridgeWindow : Form
         var body = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 2,
+            ColumnCount = 1,
             RowCount = 1,
             BackColor = Color.Transparent,
             Margin = new Padding(0),
-            Padding = new Padding(12, 2, 14, 12)
+            Padding = new Padding(18, 5, 18, 14)
         };
-        body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 198));
-        body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         root.Controls.Add(body, 0, 1);
-        body.Controls.Add(BuildSidebar(), 0, 0);
-        body.Controls.Add(BuildWorkspace(), 1, 0);
+        body.Controls.Add(BuildWorkspace(), 0, 0);
     }
 
     private Control BuildTopBar()
@@ -651,21 +648,19 @@ public sealed class BridgeWindow : Form
 
             _connectionValue.Text = connected ? "Connected" : "Not connected";
             _connectionValue.ForeColor = connected ? Good : Waiting;
-            _connectionDetail.Text = keyPresent
-                ? "The Geode mod has supplied its local link key."
-                : "Waiting for the Geode mod's local link key.";
+            _connectionDetail.Text = keyPresent ? "Geode mod connected." : "Waiting for Geode.";
 
             _audioValue.Text = !captureEnabled ? "Capture off" : audioSeen ? "Audio detected" : "Waiting for audio";
             _audioValue.ForeColor = !captureEnabled ? Waiting : audioSeen ? Good : Waiting;
             _audioDetail.Text = !captureEnabled
-                ? "Turn on Streamlabs audio in the mod settings."
-                : audioSeen ? "Geometry Dash audio is reaching the bridge." : "Start or resume a level to test it.";
+                ? "Enable capture in mod settings."
+                : audioSeen ? "Audio received." : "Start or resume a level.";
 
             var track = SelectTrack(root);
             if (track is null)
             {
                 _songValue.Text = "No song yet";
-                _songDetail.Text = "Choose a Streamlabs song in Jukebox.";
+                _songDetail.Text = "No replacement selected.";
                 _songValue.ForeColor = MutedText;
             }
             else
@@ -676,12 +671,12 @@ public sealed class BridgeWindow : Form
                 _songValue.Text = name.Length > 22 ? name[..19] + "…" : name;
                 _songValue.ForeColor = exists && playing ? Good : Waiting;
                 _songDetail.Text = !exists
-                    ? "Waiting for the replacement audio file."
-                    : playing ? "Audio file found · playing." : "Audio file found · not playing.";
+                    ? "Replacement file unavailable."
+                    : playing ? "File ready · playing." : "File ready · paused.";
             }
 
             var voicePackets = GetLong(root, "voicePacketsReceived");
-            _overall.Text = connected && keyPresent ? "Connection looks good" : "Waiting for Geometry Dash";
+            _overall.Text = connected && keyPresent ? "Connected" : "Waiting for Geometry Dash";
             _overall.ForeColor = connected && keyPresent ? Good : Waiting;
             _footer.Text = _streamerSafeMode
                 ? "Safe Mode enabled"
@@ -693,13 +688,13 @@ public sealed class BridgeWindow : Form
             _overall.ForeColor = Waiting;
             _connectionValue.Text = "Starting…";
             _connectionValue.ForeColor = Waiting;
-            _connectionDetail.Text = "Waiting for the local web service.";
+            _connectionDetail.Text = "Waiting for local service.";
             _audioValue.Text = "Not available";
             _audioValue.ForeColor = MutedText;
-            _audioDetail.Text = "Audio status will appear when the bridge is ready.";
+            _audioDetail.Text = "Waiting for audio.";
             _songValue.Text = "Not available";
             _songValue.ForeColor = MutedText;
-            _songDetail.Text = "Song information will appear here.";
+            _songDetail.Text = "No track data.";
             _footer.Text = "Waiting for bridge…";
         }
         finally
@@ -756,7 +751,7 @@ public sealed class BridgeWindow : Form
         _songValue.ForeColor = MutedText;
         _songDetail.Text = "Then start this app again.";
         _error.Text = _streamerSafeMode
-            ? "The bridge could not start. Check that another copy is not already running."
+            ? "Bridge failed to start. Close any other copy and retry."
             : exception.Message;
         _error.Visible = true;
     }
