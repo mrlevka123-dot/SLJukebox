@@ -139,8 +139,8 @@ sealed class LocalBridge {
         app.MapGet("/", async context => await ServeFile(context, "index.html"));
         app.MapGet("/pcm-worklet.js", async context => await ServeFile(context, "pcm-worklet.js"));
         app.MapGet("/health", async context => await ServeFile(context, "health.html"));
-        app.MapGet("/health.json", () => HealthResult());
-        app.MapGet("/api/health", () => HealthResult());
+        app.MapGet("/health.json", (HttpRequest request) => HealthResult(request));
+        app.MapGet("/api/health", (HttpRequest request) => HealthResult(request));
         app.MapGet("/song/{channel:int}", (int channel) => SongFileResult(channel));
 
         app.Map("/audio", async (HttpContext context) => {
@@ -192,17 +192,29 @@ sealed class LocalBridge {
         }
     }
 
-    private IResult HealthResult() {
+    private IResult HealthResult(HttpRequest request) {
+        // Absolute local paths are returned only when the user explicitly turns Safe Mode off.
+        var includePaths = request.Query.TryGetValue("details", out var detailFlag) && detailFlag == "1";
         object[] tracks;
         lock (songLock) {
-            tracks = songs.OrderBy(pair => pair.Key).Select(pair => (object)new {
-                channel = pair.Key,
-                name = pair.Value.Name,
-                active = pair.Value.Active,
-                playing = pair.Value.Playing,
-                file = Path.GetFileName(pair.Value.Path),
-                fileExists = !string.IsNullOrEmpty(pair.Value.Path) && File.Exists(pair.Value.Path)
-            }).ToArray();
+            tracks = songs.OrderBy(pair => pair.Key).Select(pair => includePaths
+                ? (object)new {
+                    channel = pair.Key,
+                    name = pair.Value.Name,
+                    active = pair.Value.Active,
+                    playing = pair.Value.Playing,
+                    file = Path.GetFileName(pair.Value.Path),
+                    filePath = pair.Value.Path,
+                    fileExists = !string.IsNullOrEmpty(pair.Value.Path) && File.Exists(pair.Value.Path)
+                }
+                : new {
+                    channel = pair.Key,
+                    name = pair.Value.Name,
+                    active = pair.Value.Active,
+                    playing = pair.Value.Playing,
+                    file = Path.GetFileName(pair.Value.Path),
+                    fileExists = !string.IsNullOrEmpty(pair.Value.Path) && File.Exists(pair.Value.Path)
+                }).ToArray();
         }
         var lastVoice = Interlocked.Read(ref lastVoicePacket);
         var lastGlobal = Interlocked.Read(ref lastSongReceived);
