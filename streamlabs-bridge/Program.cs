@@ -136,7 +136,9 @@ sealed class LocalBridge {
         if (key is null)
             Console.WriteLine("Waiting for the Geometry Dash mod to create its local link key.");
 
-        var builder = WebApplication.CreateBuilder(Array.Empty<string>());
+        // Slim hosting avoids registering the full default ASP.NET Core feature set;
+        // this companion only needs minimal endpoints, static files and WebSockets.
+        var builder = WebApplication.CreateSlimBuilder(Array.Empty<string>());
         builder.WebHost.UseUrls($"http://127.0.0.1:{HttpPort}");
         var app = builder.Build();
         app.UseWebSockets();
@@ -276,9 +278,7 @@ sealed class LocalBridge {
                 clock.Reset();
                 probes.Clear();
                 lock (queueLock) {
-                    queues[0].Clear();
-                    queues[1].Clear();
-                    pending.Clear();
+                    ClearAudioQueuesUnsafe();
                     Array.Clear(effectsPorts, 0, effectsPorts.Length);
                     Array.Clear(lastEffectsReceived, 0, lastEffectsReceived.Length);
                 }
@@ -432,16 +432,16 @@ sealed class LocalBridge {
         if (!probes.Remove(t1) || !clock.Observe(t1, t2, t3, now, out var clockJump)) return;
 
         lock (queueLock) {
-            if (clockJump) {
-                queues[0].Clear();
-                queues[1].Clear();
-                pending.Clear();
-            }
+            if (clockJump)
+                ClearAudioQueuesUnsafe();
+
             while (pending.Count > 0) {
                 var waiting = pending.Dequeue();
                 var translated = waiting.Timestamp;
                 if (clock.Translate(ref translated) && IsCurrent(translated, now))
                     QueuePacket(waiting.WithTimestamp(translated));
+                else
+                    ArrayPool<float>.Shared.Return(waiting.Samples, clearArray: false);
             }
         }
     }
@@ -466,10 +466,14 @@ sealed class LocalBridge {
         // Ignore the raw mixed music bus so the original in-game song is not doubled in Streamlabs.
         if (stream == 1) return;
 
-        var samples = new float[(int)frames * 2];
-        for (var i = 0; i < samples.Length; i++) {
+        var sampleCount = (int)frames * 2;
+        var samples = ArrayPool<float>.Shared.Rent(sampleCount);
+        for (var i = 0; i < sampleCount; i++) {
             samples[i] = BitConverter.Int32BitsToSingle(ReadI32(data, 60 + i * 4));
-            if (!float.IsFinite(samples[i])) return;
+            if (!float.IsFinite(samples[i])) {
+                ArrayPool<float>.Shared.Return(samples, clearArray: false);
+                return;
+            }
         }
 
         var packet = new AudioPacket {
@@ -484,18 +488,26 @@ sealed class LocalBridge {
         lock (queueLock) {
             var index = (int)stream;
             if (effectsPorts[index] != 0 && effectsPorts[index] != from.Port &&
-                now - lastEffectsReceived[index] <= 2_000_000_000)
+                now - lastEffectsReceived[index] <= 2_000_000_000) {
+                ArrayPool<float>.Shared.Return(packet.Samples, clearArray: false);
                 return;
+            }
             effectsPorts[index] = from.Port;
             lastEffectsReceived[index] = now;
 
             if (!clock.Valid) {
                 pending.Enqueue(packet);
-                while (pending.Count > 256) pending.Dequeue();
+                while (pending.Count > 256) {
+                    var dropped = pending.Dequeue();
+                    ArrayPool<float>.Shared.Return(dropped.Samples, clearArray: false);
+                }
                 return;
             }
             var translated = packet.Timestamp;
-            if (!clock.Translate(ref translated) || !IsCurrent(translated, now)) return;
+            if (!clock.Translate(ref translated) || !IsCurrent(translated, now)) {
+                ArrayPool<float>.Shared.Return(packet.Samples, clearArray: false);
+                return;
+            }
             QueuePacket(packet.WithTimestamp(translated));
         }
 
@@ -522,13 +534,34 @@ sealed class LocalBridge {
         catch (SocketException) { }
     }
 
+    // Must be called while holding queueLock.
+    private void ClearAudioQueuesUnsafe() {
+        foreach (var queue in queues) {
+            foreach (var packet in queue)
+                ArrayPool<float>.Shared.Return(packet.Samples, clearArray: false);
+            queue.Clear();
+        }
+        while (pending.Count > 0) {
+            var packet = pending.Dequeue();
+            ArrayPool<float>.Shared.Return(packet.Samples, clearArray: false);
+        }
+    }
+
     private void QueuePacket(AudioPacket packet) {
         var queue = queues[packetStream(packet)];
         var index = queue.BinarySearch(packet, PacketComparer);
         if (index < 0) index = ~index;
-        if (index == queue.Count || queue[index].Timestamp != packet.Timestamp)
-            queue.Insert(index, packet);
-        while (queue.Count > 128) queue.RemoveAt(0);
+        if (index < queue.Count && queue[index].Timestamp == packet.Timestamp) {
+            ArrayPool<float>.Shared.Return(packet.Samples, clearArray: false);
+            return;
+        }
+
+        queue.Insert(index, packet);
+        while (queue.Count > 128) {
+            var dropped = queue[0];
+            queue.RemoveAt(0);
+            ArrayPool<float>.Shared.Return(dropped.Samples, clearArray: false);
+        }
     }
 
     private static int packetStream(AudioPacket packet) => packet.Stream;
@@ -566,8 +599,11 @@ sealed class LocalBridge {
 
             var staleBefore = timestamp - 200_000_000;
             while (queue.Count > 0 &&
-                   queue[0].Timestamp + (long)queue[0].Frames * 1_000_000_000 / queue[0].SampleRate < staleBefore)
+                   queue[0].Timestamp + (long)queue[0].Frames * 1_000_000_000 / queue[0].SampleRate < staleBefore) {
+                var expired = queue[0];
                 queue.RemoveAt(0);
+                ArrayPool<float>.Shared.Return(expired.Samples, clearArray: false);
+            }
         }
     }
 
@@ -616,6 +652,7 @@ sealed class LocalBridge {
                 connected = false;
                 audioSeen = false;
                 lock (songLock) songs.Clear();
+                lock (queueLock) ClearAudioQueuesUnsafe();
                 await BroadcastJsonAsync(new { type = "songs-reset" }, token);
                 await SetStatusAsync(false, "Waiting for Geometry Dash", token);
             }
