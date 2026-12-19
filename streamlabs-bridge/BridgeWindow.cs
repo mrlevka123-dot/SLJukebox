@@ -11,20 +11,20 @@ public sealed class BridgeWindow : Form
     private const string DashboardUrl = "http://127.0.0.1:39023/health";
     private const string HealthUrl = "http://127.0.0.1:39023/health.json";
 
-    private static readonly Color Canvas = Color.FromArgb(8, 11, 22);
-    private static readonly Color SidebarColor = Color.FromArgb(17, 22, 38);
-    private static readonly Color GlassTop = Color.FromArgb(54, 65, 99);
-    private static readonly Color GlassBottom = Color.FromArgb(26, 34, 55);
-    private static readonly Color GlassInset = Color.FromArgb(32, 42, 68);
-    private static readonly Color GlassLine = Color.FromArgb(91, 112, 160);
+    private static readonly Color Canvas = Color.FromArgb(6, 8, 18);
+    private static readonly Color SidebarColor = Color.FromArgb(9, 13, 27);
+    private static readonly Color GlassInset = Color.FromArgb(15, 22, 43);
+    private static readonly Color GlassLine = Color.FromArgb(55, 75, 125);
     private static readonly Color MainText = Color.FromArgb(245, 247, 255);
-    private static readonly Color MutedText = Color.FromArgb(165, 177, 207);
-    private static readonly Color Accent = Color.FromArgb(143, 159, 255);
-    private static readonly Color Cyan = Color.FromArgb(102, 222, 238);
-    private static readonly Color Violet = Color.FromArgb(180, 143, 255);
-    private static readonly Color Good = Color.FromArgb(137, 226, 187);
-    private static readonly Color Waiting = Color.FromArgb(244, 205, 143);
-    private static readonly Color Bad = Color.FromArgb(255, 139, 158);
+    private static readonly Color MutedText = Color.FromArgb(153, 169, 205);
+    private static readonly Color Accent = Color.FromArgb(129, 145, 255);
+    private static readonly Color Cyan = Color.FromArgb(75, 215, 235);
+    private static readonly Color Violet = Color.FromArgb(174, 105, 255);
+    private static readonly Color ElectricBlue = Color.FromArgb(92, 126, 255);
+    private static readonly Color Magenta = Color.FromArgb(237, 86, 190);
+    private static readonly Color Good = Color.FromArgb(105, 224, 172);
+    private static readonly Color Waiting = Color.FromArgb(255, 195, 106);
+    private static readonly Color Bad = Color.FromArgb(255, 101, 135);
 
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(2) };
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 1800 };
@@ -191,7 +191,7 @@ public sealed class BridgeWindow : Form
 
     private Control BuildSidebar()
     {
-        var shell = new GlassPanel(Cyan)
+        var shell = new GlassPanel(ElectricBlue)
         {
             Dock = DockStyle.Fill,
             Padding = new Padding(13, 17, 13, 13),
@@ -232,7 +232,7 @@ public sealed class BridgeWindow : Form
         nav.Controls.Add(CreateNavButton("Health dashboard", false, () => OpenUrl(DashboardUrl)));
         layout.Controls.Add(nav, 0, 1);
 
-        var local = new GlassPanel(Cyan)
+        var local = new GlassPanel(Good)
         {
             Dock = DockStyle.Fill,
             Padding = new Padding(9, 8, 9, 7),
@@ -295,15 +295,15 @@ public sealed class BridgeWindow : Form
             Padding = new Padding(12, 0, 0, 0),
             Margin = new Padding(0, 0, 0, 8),
             FlatStyle = FlatStyle.Flat,
-            BackColor = selected ? GlassInset : SidebarColor,
+            BackColor = selected ? Color.FromArgb(24, 31, 69) : SidebarColor,
             ForeColor = selected ? MainText : MutedText,
             Cursor = Cursors.Hand,
             Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold)
         };
         button.FlatAppearance.BorderSize = selected ? 1 : 0;
-        button.FlatAppearance.BorderColor = GlassLine;
-        button.FlatAppearance.MouseOverBackColor = GlassInset;
-        button.FlatAppearance.MouseDownBackColor = Color.FromArgb(54, 61, 93);
+        button.FlatAppearance.BorderColor = selected ? ElectricBlue : GlassLine;
+        button.FlatAppearance.MouseOverBackColor = Color.FromArgb(29, 34, 75);
+        button.FlatAppearance.MouseDownBackColor = Color.FromArgb(42, 39, 105);
         button.Click += (_, _) => action();
         return button;
     }
@@ -461,15 +461,15 @@ public sealed class BridgeWindow : Form
         for (var i = 0; i < 3; i++)
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.333F));
 
-        grid.Controls.Add(CreateStatusCard("01  /  GAME", "Geometry Dash", _connectionValue, _connectionDetail), 0, 0);
-        grid.Controls.Add(CreateStatusCard("02  /  AUDIO", "Capture", _audioValue, _audioDetail), 1, 0);
-        grid.Controls.Add(CreateStatusCard("03  /  TRACK", "Replacement song", _songValue, _songDetail), 2, 0);
+        grid.Controls.Add(CreateStatusCard("01  /  GAME", "Geometry Dash", _connectionValue, _connectionDetail, ElectricBlue), 0, 0);
+        grid.Controls.Add(CreateStatusCard("02  /  AUDIO", "Capture", _audioValue, _audioDetail, Cyan), 1, 0);
+        grid.Controls.Add(CreateStatusCard("03  /  TRACK", "Replacement song", _songValue, _songDetail, Magenta), 2, 0);
         return grid;
     }
 
-    private Control CreateStatusCard(string eyebrowText, string titleText, Label value, Label detail)
+    private Control CreateStatusCard(string eyebrowText, string titleText, Label value, Label detail, Color cardAccent)
     {
-        var card = new GlassPanel(Cyan)
+        var card = new GlassPanel(cardAccent)
         {
             Dock = DockStyle.Fill,
             Padding = new Padding(11, 10, 11, 9),
@@ -493,7 +493,7 @@ public sealed class BridgeWindow : Form
         {
             Text = eyebrowText,
             Dock = DockStyle.Fill,
-            ForeColor = Cyan,
+            ForeColor = cardAccent,
             Font = new Font("Segoe UI", 7F, FontStyle.Bold),
             TextAlign = ContentAlignment.MiddleLeft
         }, 0, 0);
@@ -539,8 +539,8 @@ public sealed class BridgeWindow : Form
             control.Cursor = Cursors.Hand;
             control.Click += (_, _) => CopyStatus();
         }
-        card.MouseEnter += (_, _) => card.GlowColor = Violet;
-        card.MouseLeave += (_, _) => card.GlowColor = Cyan;
+        card.MouseEnter += (_, _) => card.GlowColor = ControlPaint.Light(cardAccent, 0.15f);
+        card.MouseLeave += (_, _) => card.GlowColor = cardAccent;
         return card;
     }
 
@@ -704,16 +704,16 @@ public sealed class BridgeWindow : Form
             Padding = new Padding(4, 0, 4, 0),
             Margin = new Padding(0, 0, 7, 0),
             FlatStyle = FlatStyle.Flat,
-            BackColor = primary ? Color.FromArgb(44, 71, 108) : GlassInset,
+            BackColor = primary ? Color.FromArgb(39, 43, 112) : GlassInset,
             ForeColor = MainText,
             Cursor = Cursors.Hand,
             Font = new Font("Segoe UI Semibold", 8F, FontStyle.Bold)
         };
         button.FlatAppearance.BorderSize = 1;
-        button.FlatAppearance.BorderColor = primary ? Cyan : GlassLine;
+        button.FlatAppearance.BorderColor = primary ? ElectricBlue : GlassLine;
         button.FlatAppearance.MouseOverBackColor = primary
-            ? Color.FromArgb(58, 91, 135) : Color.FromArgb(50, 61, 95);
-        button.FlatAppearance.MouseDownBackColor = Color.FromArgb(32, 53, 83);
+            ? Color.FromArgb(59, 61, 160) : Color.FromArgb(25, 34, 62);
+        button.FlatAppearance.MouseDownBackColor = Color.FromArgb(34, 36, 103);
         button.Click += (_, _) => action();
         return button;
     }
@@ -890,14 +890,20 @@ internal sealed class GlowCanvas : Panel
 
     protected override void OnPaintBackground(PaintEventArgs e)
     {
-        e.Graphics.Clear(Color.FromArgb(7, 9, 18));
+        e.Graphics.Clear(Color.FromArgb(6, 8, 18));
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        using var blue = new SolidBrush(Color.FromArgb(30, 70, 105, 210));
-        using var violet = new SolidBrush(Color.FromArgb(28, 126, 76, 195));
-        using var cyan = new SolidBrush(Color.FromArgb(20, 43, 171, 190));
-        e.Graphics.FillEllipse(blue, -Width / 5, -Height / 3, Width * 3 / 5, Height * 4 / 5);
-        e.Graphics.FillEllipse(violet, Width / 2, -Height / 3, Width * 3 / 5, Height * 4 / 5);
-        e.Graphics.FillEllipse(cyan, Width / 3, Height / 2, Width * 2 / 3, Height);
+
+        // Saturated but low-luminance color fields keep the canvas nearly black
+        // while adding distinct indigo, violet and teal atmosphere.
+        using var blue = new SolidBrush(Color.FromArgb(48, 34, 58, 220));
+        using var violet = new SolidBrush(Color.FromArgb(45, 122, 34, 198));
+        using var teal = new SolidBrush(Color.FromArgb(39, 8, 153, 170));
+        using var magenta = new SolidBrush(Color.FromArgb(30, 180, 35, 136));
+
+        e.Graphics.FillEllipse(blue, -Width / 4, -Height / 3, Width * 3 / 5, Height * 4 / 5);
+        e.Graphics.FillEllipse(violet, Width / 2, -Height / 4, Width * 3 / 5, Height * 4 / 5);
+        e.Graphics.FillEllipse(teal, Width / 3, Height / 2, Width * 2 / 3, Height);
+        e.Graphics.FillEllipse(magenta, Width / 8, Height / 3, Width / 2, Height * 3 / 4);
     }
 }
 
@@ -915,35 +921,40 @@ internal sealed class GlassPanel : Panel
     {
         _glowColor = glowColor;
         DoubleBuffered = true;
-        // Opaque panel backing prevents transparent child controls from showing stale
-        // text or controls underneath the glass surface.
-        BackColor = Color.FromArgb(12, 18, 31);
+        BackColor = Color.FromArgb(8, 12, 24);
         ResizeRedraw = true;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
     }
+
+    private Color Tint(Color baseColor, float amount) => Color.FromArgb(
+        255,
+        (int)(baseColor.R * (1f - amount) + _glowColor.R * amount),
+        (int)(baseColor.G * (1f - amount) + _glowColor.G * amount),
+        (int)(baseColor.B * (1f - amount) + _glowColor.B * amount));
 
     protected override void OnPaintBackground(PaintEventArgs e)
     {
         var rect = ClientRectangle;
         if (rect.Width <= 0 || rect.Height <= 0) return;
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        e.Graphics.Clear(Color.FromArgb(8, 11, 22));
+        e.Graphics.Clear(Color.FromArgb(6, 8, 18));
         using var path = Rounded(rect, 13);
+
+        // Dark, accent-tinted glass: no pale grey/white reflection wash.
         using var fill = new LinearGradientBrush(
             rect,
-            // Match the dashboard's very dark navy glass cards:
-            // subtle lighter upper edge, near-black blue lower surface.
-            Color.FromArgb(255, 30, 40, 62),
-            Color.FromArgb(255, 14, 21, 36),
+            Tint(Color.FromArgb(14, 18, 34), 0.23f),
+            Tint(Color.FromArgb(7, 10, 22), 0.12f),
             LinearGradientMode.Vertical);
         e.Graphics.FillPath(fill, path);
-        using var gloss = new LinearGradientBrush(
-            new Rectangle(0, 0, Math.Max(1, rect.Width), Math.Max(1, rect.Height / 2)),
-            Color.FromArgb(15, 255, 255, 255),
-            Color.FromArgb(0, 255, 255, 255),
+
+        using var colorGlow = new LinearGradientBrush(
+            new Rectangle(0, 0, Math.Max(1, rect.Width), Math.Max(1, rect.Height / 3)),
+            Color.FromArgb(38, _glowColor),
+            Color.FromArgb(0, _glowColor),
             LinearGradientMode.Vertical);
         e.Graphics.SetClip(path);
-        e.Graphics.FillRectangle(gloss, 0, 0, rect.Width, rect.Height / 2);
+        e.Graphics.FillRectangle(colorGlow, 0, 0, rect.Width, rect.Height / 3);
         e.Graphics.ResetClip();
     }
 
@@ -956,9 +967,9 @@ internal sealed class GlassPanel : Panel
         if (rect.Width <= 0 || rect.Height <= 0) return;
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
         using var path = Rounded(rect, 13);
-        using var border = new Pen(Color.FromArgb(66, _glowColor), 1F);
+        using var border = new Pen(Color.FromArgb(105, _glowColor), 1F);
         e.Graphics.DrawPath(border, path);
-        using var highlight = new Pen(Color.FromArgb(22, 255, 255, 255), 1F);
+        using var highlight = new Pen(Color.FromArgb(32, _glowColor), 1F);
         e.Graphics.DrawLine(highlight, 16, 1, Math.Max(16, rect.Width - 16), 1);
     }
 
