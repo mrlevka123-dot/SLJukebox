@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.Net.Http;
 using System.Text.Json;
 using System.Windows.Forms;
@@ -11,19 +10,21 @@ public sealed class BridgeWindow : Form
     private const string DashboardUrl = "http://127.0.0.1:39023/health";
     private const string HealthUrl = "http://127.0.0.1:39023/health.json";
 
-    private static readonly Color Canvas = Color.FromArgb(6, 8, 18);
-    private static readonly Color GlassInset = Color.FromArgb(15, 22, 43);
-    private static readonly Color GlassLine = Color.FromArgb(55, 75, 125);
-    private static readonly Color MainText = Color.FromArgb(245, 247, 255);
-    private static readonly Color MutedText = Color.FromArgb(153, 169, 205);
-    private static readonly Color Accent = Color.FromArgb(129, 145, 255);
-    private static readonly Color Cyan = Color.FromArgb(75, 215, 235);
-    private static readonly Color Violet = Color.FromArgb(174, 105, 255);
-    private static readonly Color ElectricBlue = Color.FromArgb(92, 126, 255);
-    private static readonly Color Magenta = Color.FromArgb(237, 86, 190);
-    private static readonly Color Good = Color.FromArgb(105, 224, 172);
-    private static readonly Color Waiting = Color.FromArgb(255, 195, 106);
-    private static readonly Color Bad = Color.FromArgb(255, 101, 135);
+    private static readonly Color Canvas = Color.FromArgb(8, 12, 13);
+    private static readonly Color Surface = Color.FromArgb(17, 24, 25);
+    private static readonly Color Raised = Color.FromArgb(22, 31, 31);
+    private static readonly Color GlassInset = Color.FromArgb(14, 21, 21);
+    private static readonly Color GlassLine = Color.FromArgb(47, 62, 59);
+    private static readonly Color MainText = Color.FromArgb(239, 244, 238);
+    private static readonly Color MutedText = Color.FromArgb(157, 170, 161);
+    private static readonly Color Accent = Color.FromArgb(194, 238, 104);
+    private static readonly Color Cyan = Color.FromArgb(106, 211, 183);
+    private static readonly Color Violet = Color.FromArgb(194, 238, 104);
+    private static readonly Color ElectricBlue = Color.FromArgb(194, 238, 104);
+    private static readonly Color Magenta = Color.FromArgb(194, 238, 104);
+    private static readonly Color Good = Color.FromArgb(147, 220, 147);
+    private static readonly Color Waiting = Color.FromArgb(241, 190, 96);
+    private static readonly Color Bad = Color.FromArgb(237, 112, 105);
 
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(2) };
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 1800 };
@@ -151,7 +152,7 @@ public sealed class BridgeWindow : Form
         titles.RowStyles.Add(new RowStyle(SizeType.Percent, 44));
         titles.Controls.Add(new Label
         {
-            Text = "JUKEBOX BRIDGE",
+            Text = "STREAMLABS JUKEBOX",
             Dock = DockStyle.Fill,
             ForeColor = MainText,
             Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold),
@@ -159,7 +160,7 @@ public sealed class BridgeWindow : Form
         }, 0, 0);
         titles.Controls.Add(new Label
         {
-            Text = "LOCAL AUDIO ROUTING",
+            Text = "BRIDGE CONTROL",
             Dock = DockStyle.Fill,
             ForeColor = MutedText,
             Font = new Font("Segoe UI", 7.5F, FontStyle.Bold),
@@ -213,7 +214,7 @@ public sealed class BridgeWindow : Form
         heading.RowStyles.Add(new RowStyle(SizeType.Percent, 40));
         heading.Controls.Add(new Label
         {
-            Text = "Bridge status",
+            Text = "Connection",
             Dock = DockStyle.Fill,
             ForeColor = MainText,
             Font = new Font("Segoe UI Semibold", 17F, FontStyle.Bold),
@@ -221,7 +222,7 @@ public sealed class BridgeWindow : Form
         }, 0, 0);
         heading.Controls.Add(new Label
         {
-            Text = "Live connection and audio routing.",
+            Text = "Game, capture and replacement track status.",
             Dock = DockStyle.Fill,
             ForeColor = MutedText,
             Font = new Font("Segoe UI", 8F),
@@ -244,9 +245,9 @@ public sealed class BridgeWindow : Form
         for (var i = 0; i < 3; i++)
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.333F));
 
-        grid.Controls.Add(CreateStatusCard("01  /  GAME", "Geometry Dash", _connectionValue, _connectionDetail, ElectricBlue), 0, 0);
-        grid.Controls.Add(CreateStatusCard("02  /  AUDIO", "Capture", _audioValue, _audioDetail, Cyan), 1, 0);
-        var trackCard = CreateStatusCard("03  /  TRACK", "Replacement song", _songValue, _songDetail, Magenta);
+        grid.Controls.Add(CreateStatusCard("GAME", "Geometry Dash", _connectionValue, _connectionDetail, Accent), 0, 0);
+        grid.Controls.Add(CreateStatusCard("AUDIO", "Capture", _audioValue, _audioDetail, Accent), 1, 0);
+        var trackCard = CreateStatusCard("TRACK", "Replacement song", _songValue, _songDetail, Accent);
         trackCard.Margin = new Padding(0);
         grid.Controls.Add(trackCard, 2, 0);
         return grid;
@@ -351,7 +352,7 @@ public sealed class BridgeWindow : Form
 
         layout.Controls.Add(new Label
         {
-            Text = "SETUP",
+            Text = "QUICK SETUP",
             Dock = DockStyle.Fill,
             ForeColor = MutedText,
             Font = new Font("Segoe UI", 8F, FontStyle.Bold),
@@ -368,9 +369,9 @@ public sealed class BridgeWindow : Form
         };
         for (var i = 0; i < 3; i++)
             steps.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.333F));
-        steps.Controls.Add(CreateStep("1", "Start Geometry Dash", "Geode mod enabled."), 0, 0);
-        steps.Controls.Add(CreateStep("2", "Select a track", "Choose it in Jukebox."), 1, 0);
-        steps.Controls.Add(CreateStep("3", "Add Browser Source", "Use the local URL."), 2, 0);
+        steps.Controls.Add(CreateStep("1", "Start Geometry Dash", "Geode enabled."), 0, 0);
+        steps.Controls.Add(CreateStep("2", "Choose replacement", "Select a track in Jukebox."), 1, 0);
+        steps.Controls.Add(CreateStep("3", "Add Browser Source", "Paste the local URL."), 2, 0);
         layout.Controls.Add(steps, 0, 1);
 
         _error.Text = "";
@@ -452,7 +453,7 @@ public sealed class BridgeWindow : Form
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        _safeMode.Text = "Streamer Safe Mode";
+        _safeMode.Text = "Safe Mode";
         _safeMode.Checked = true;
         _safeMode.AutoSize = true;
         _safeMode.ForeColor = Cyan;
@@ -468,14 +469,14 @@ public sealed class BridgeWindow : Form
         {
             _streamerSafeMode = _safeMode.Checked;
             _safeMode.ForeColor = _streamerSafeMode ? Cyan : MutedText;
-            _footer.Text = _streamerSafeMode ? "Private diagnostics hidden" : "Diagnostics visible";
+            _footer.Text = _streamerSafeMode ? "Private details hidden" : "Diagnostics visible";
             if (_bridgeFailed)
                 _error.Text = _streamerSafeMode
                     ? "Bridge failed to start. Close any other copy and retry."
                     : _bridgeErrorDetails;
         };
 
-        _footer.Text = "Private diagnostics hidden";
+        _footer.Text = "Private details hidden";
         _footer.Dock = DockStyle.Fill;
         _footer.AutoSize = false;
         _footer.Height = 24;
@@ -532,16 +533,16 @@ public sealed class BridgeWindow : Form
             Padding = new Padding(4, 0, 4, 0),
             Margin = new Padding(0, 0, 7, 0),
             FlatStyle = FlatStyle.Flat,
-            BackColor = primary ? Color.FromArgb(39, 43, 112) : GlassInset,
-            ForeColor = MainText,
+            BackColor = primary ? Accent : Raised,
+            ForeColor = primary ? Canvas : MainText,
             Cursor = Cursors.Hand,
             Font = new Font("Segoe UI Semibold", 8F, FontStyle.Bold)
         };
         button.FlatAppearance.BorderSize = 1;
-        button.FlatAppearance.BorderColor = primary ? ElectricBlue : GlassLine;
+        button.FlatAppearance.BorderColor = primary ? Accent : GlassLine;
         button.FlatAppearance.MouseOverBackColor = primary
-            ? Color.FromArgb(59, 61, 160) : Color.FromArgb(25, 34, 62);
-        button.FlatAppearance.MouseDownBackColor = Color.FromArgb(34, 36, 103);
+            ? Color.FromArgb(211, 248, 139) : Color.FromArgb(31, 43, 42);
+        button.FlatAppearance.MouseDownBackColor = Color.FromArgb(166, 207, 84);
         button.Click += (_, _) => action();
         return button;
     }
@@ -720,128 +721,52 @@ internal sealed class GlowCanvas : Panel
     {
         DoubleBuffered = true;
         ResizeRedraw = true;
-        BackColor = Color.FromArgb(5, 7, 16);
+        BackColor = Color.FromArgb(8, 12, 13);
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
     }
 
     protected override void OnPaintBackground(PaintEventArgs e)
     {
-        var rect = ClientRectangle;
-        if (rect.Width <= 0 || rect.Height <= 0) return;
-        e.Graphics.SmoothingMode = SmoothingMode.HighQuality;
-
-        using var baseGradient = new LinearGradientBrush(
-            rect,
-            Color.FromArgb(255, 7, 10, 23),
-            Color.FromArgb(255, 3, 5, 13),
-            42f);
-        e.Graphics.FillRectangle(baseGradient, rect);
-
-        // A restrained pair of soft background accents; panels remain flat.
-        PaintGlow(e.Graphics, new Rectangle(-Width / 6, -Height / 4, Width / 2, Height / 2),
-            Color.FromArgb(42, 48, 62, 210));
-        PaintGlow(e.Graphics, new Rectangle(Width * 2 / 3, Height / 4, Width / 2, Height / 2),
-            Color.FromArgb(30, 120, 35, 185));
-    }
-
-    private static void PaintGlow(Graphics graphics, Rectangle bounds, Color center)
-    {
-        if (bounds.Width < 2 || bounds.Height < 2) return;
-        using var path = new GraphicsPath();
-        path.AddEllipse(bounds);
-        using var glow = new PathGradientBrush(path)
-        {
-            CenterColor = center,
-            SurroundColors = new[] { Color.FromArgb(0, center.R, center.G, center.B) }
-        };
-        graphics.FillPath(glow, path);
+        e.Graphics.Clear(Color.FromArgb(8, 12, 13));
     }
 }
 
 internal sealed class GlassPanel : Panel
 {
-    private Color _glowColor;
-    private Region? _roundedRegion;
+    private Color _accent;
 
     public Color GlowColor
     {
-        get => _glowColor;
-        set { _glowColor = value; Invalidate(); }
+        get => _accent;
+        set { _accent = value; Invalidate(); }
     }
 
-    public GlassPanel(Color glowColor)
+    public GlassPanel(Color accent)
     {
-        _glowColor = glowColor;
+        _accent = accent;
         DoubleBuffered = true;
-        BackColor = Color.FromArgb(8, 11, 21);
+        BackColor = Color.FromArgb(17, 24, 25);
         ResizeRedraw = true;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
     }
 
-    protected override void OnSizeChanged(EventArgs e)
-    {
-        base.OnSizeChanged(e);
-        UpdateRoundedRegion();
-    }
-
-    private void UpdateRoundedRegion()
-    {
-        if (ClientSize.Width < 2 || ClientSize.Height < 2) return;
-
-        // Clip the actual child-window region to the same rounded path as the fill.
-        // Without this, WinForms leaves square/triangular background fragments in
-        // the corners where the parent canvas should show through.
-        using var path = Rounded(new Rectangle(0, 0, ClientSize.Width, ClientSize.Height), 13);
-        var next = new Region(path);
-        var previous = _roundedRegion;
-        _roundedRegion = next;
-        Region = next;
-        previous?.Dispose();
-    }
-
     protected override void OnPaintBackground(PaintEventArgs e)
     {
-        var rect = ClientRectangle;
-        if (rect.Width <= 0 || rect.Height <= 0) return;
-        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-
-        // Solid near-black navy surface; the parent paints all background gradients.
-        using var fill = new SolidBrush(Color.FromArgb(255, 8, 11, 21));
-        e.Graphics.FillRectangle(fill, rect);
+        e.Graphics.Clear(Color.FromArgb(17, 24, 25));
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
         var rect = ClientRectangle;
-        rect.Width -= 1;
-        rect.Height -= 1;
-        if (rect.Width <= 0 || rect.Height <= 0) return;
-        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        using var path = Rounded(rect, 13);
-        using var border = new Pen(Color.FromArgb(52, _glowColor), 1F);
-        e.Graphics.DrawPath(border, path);
-    }
+        if (rect.Width < 2 || rect.Height < 2) return;
 
-    private static GraphicsPath Rounded(Rectangle rect, int radius)
-    {
-        var path = new GraphicsPath();
-        var d = radius * 2;
-        path.AddArc(rect.X, rect.Y, d, d, 180, 90);
-        path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
-        path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
-        path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
-        path.CloseFigure();
-        return path;
-    }
+        using var border = new Pen(Color.FromArgb(255, 47, 62, 59), 1F);
+        e.Graphics.DrawRectangle(border, 0, 0, rect.Width - 1, rect.Height - 1);
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            _roundedRegion?.Dispose();
-            _roundedRegion = null;
-        }
-        base.Dispose(disposing);
+        // A small signal strip replaces the old glass edge and glowing curves.
+        using var accent = new SolidBrush(_accent);
+        e.Graphics.FillRectangle(accent, 0, 0, 3, rect.Height);
     }
 }
+
