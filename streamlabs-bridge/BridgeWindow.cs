@@ -585,12 +585,15 @@ public sealed class BridgeWindow : Form
             {
                 var name = GetString(track.Value, "name", "Selected song");
                 var exists = GetBool(track.Value, "fileExists");
+                var supported = !track.Value.TryGetProperty("fileSupported", out var supportedValue) ||
+                    supportedValue.ValueKind != JsonValueKind.False;
                 var playing = GetBool(track.Value, "playing");
                 var filePath = GetString(track.Value, "filePath", "");
                 _songValue.Text = name.Length > 22 ? name[..19] + "…" : name;
-                _songValue.ForeColor = exists && playing ? Good : Waiting;
-                _songDetail.Text = !exists
-                    ? "Replacement file unavailable."
+                _songValue.ForeColor = exists && supported && playing ? Good : Waiting;
+                _songDetail.Text = !supported
+                    ? "Unsupported audio format."
+                    : !exists ? "Replacement file not found."
                     : playing ? "File ready · playing." : "File ready · paused.";
                 if (!_streamerSafeMode && !string.IsNullOrWhiteSpace(filePath))
                     _songDetail.Text = filePath;
