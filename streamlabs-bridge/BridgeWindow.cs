@@ -73,7 +73,7 @@ public sealed class BridgeWindow : Form
             Dock = DockStyle.Fill,
             ColumnCount = 1,
             RowCount = 2,
-            BackColor = Color.Transparent,
+            BackColor = Canvas,
             Margin = new Padding(0),
             Padding = new Padding(0)
         };
@@ -88,7 +88,7 @@ public sealed class BridgeWindow : Form
             Dock = DockStyle.Fill,
             ColumnCount = 2,
             RowCount = 1,
-            BackColor = Color.Transparent,
+            BackColor = Canvas,
             Margin = new Padding(0),
             Padding = new Padding(16, 3, 18, 18)
         };
@@ -106,7 +106,7 @@ public sealed class BridgeWindow : Form
             Dock = DockStyle.Fill,
             ColumnCount = 2,
             RowCount = 1,
-            BackColor = Color.Transparent,
+            BackColor = Canvas,
             Padding = new Padding(24, 10, 28, 8),
             Margin = new Padding(0)
         };
@@ -295,7 +295,7 @@ public sealed class BridgeWindow : Form
             Padding = new Padding(12, 0, 0, 0),
             Margin = new Padding(0, 0, 0, 8),
             FlatStyle = FlatStyle.Flat,
-            BackColor = selected ? GlassInset : Color.Transparent,
+            BackColor = selected ? GlassInset : SidebarColor,
             ForeColor = selected ? MainText : MutedText,
             Cursor = Cursors.Hand,
             Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold)
@@ -315,9 +315,10 @@ public sealed class BridgeWindow : Form
             Dock = DockStyle.Fill,
             ColumnCount = 1,
             RowCount = 6,
-            BackColor = Color.Transparent,
+            BackColor = Canvas,
             Padding = new Padding(10, 3, 2, 0),
-            Margin = new Padding(0)
+            Margin = new Padding(0),
+            AutoScroll = true
         };
         workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 70));
         workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 132));
@@ -646,22 +647,22 @@ public sealed class BridgeWindow : Form
 
     private Control BuildActionBar()
     {
-        var panel = new GlassPanel(Accent)
+        var panel = new GlassPanel(Violet)
         {
             Dock = DockStyle.Fill,
-            Padding = new Padding(13, 8, 13, 8),
+            Padding = new Padding(13, 7, 13, 7),
             Margin = new Padding(0, 5, 0, 0)
         };
         var layout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 2,
-            RowCount = 1,
+            ColumnCount = 1,
+            RowCount = 2,
             BackColor = Color.Transparent,
             Margin = new Padding(0)
         };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 21));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         _footer.Text = "Safe Mode is on · private diagnostics hidden";
         _footer.Dock = DockStyle.Fill;
@@ -670,21 +671,23 @@ public sealed class BridgeWindow : Form
         _footer.TextAlign = ContentAlignment.MiddleLeft;
         _footer.AutoEllipsis = true;
 
-        var actions = new FlowLayoutPanel
+        var actions = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false,
+            ColumnCount = 3,
+            RowCount = 1,
             BackColor = Color.Transparent,
             Margin = new Padding(0),
             Padding = new Padding(0)
         };
-        actions.Controls.Add(CreateButton("Browser Source", () => OpenUrl(SourceUrl), true));
-        actions.Controls.Add(CreateButton("Health dashboard", () => OpenUrl(DashboardUrl), false));
-        actions.Controls.Add(CreateButton("Copy URL", CopySourceUrl, false));
+        for (var i = 0; i < 3; i++)
+            actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.333F));
+        actions.Controls.Add(CreateButton("Browser Source", () => OpenUrl(SourceUrl), true), 0, 0);
+        actions.Controls.Add(CreateButton("Health Dashboard", () => OpenUrl(DashboardUrl), false), 1, 0);
+        actions.Controls.Add(CreateButton("Copy URL", CopySourceUrl, false), 2, 0);
 
         layout.Controls.Add(_footer, 0, 0);
-        layout.Controls.Add(actions, 1, 0);
+        layout.Controls.Add(actions, 0, 1);
         panel.Controls.Add(layout);
         return panel;
     }
@@ -694,9 +697,11 @@ public sealed class BridgeWindow : Form
         var button = new Button
         {
             Text = text,
-            AutoSize = true,
+            AutoSize = false,
+            Dock = DockStyle.Fill,
             Height = 34,
-            Padding = new Padding(11, 0, 11, 0),
+            MinimumSize = new Size(0, 34),
+            Padding = new Padding(4, 0, 4, 0),
             Margin = new Padding(0, 0, 7, 0),
             FlatStyle = FlatStyle.Flat,
             BackColor = primary ? Color.FromArgb(95, 105, 205) : GlassInset,
@@ -910,7 +915,9 @@ internal sealed class GlassPanel : Panel
     {
         _glowColor = glowColor;
         DoubleBuffered = true;
-        BackColor = Color.Transparent;
+        // Opaque panel backing prevents transparent child controls from showing stale
+        // text or controls underneath the glass surface.
+        BackColor = Color.FromArgb(25, 32, 52);
         ResizeRedraw = true;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
     }
@@ -920,12 +927,17 @@ internal sealed class GlassPanel : Panel
         var rect = ClientRectangle;
         if (rect.Width <= 0 || rect.Height <= 0) return;
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        e.Graphics.Clear(Color.FromArgb(20, 27, 46));
         using var path = Rounded(rect, 13);
-        using var fill = new LinearGradientBrush(rect, Color.FromArgb(226, 49, 59, 86), Color.FromArgb(238, 22, 29, 48), LinearGradientMode.Vertical);
+        using var fill = new LinearGradientBrush(
+            rect,
+            Color.FromArgb(255, 67, 78, 111),
+            Color.FromArgb(255, 24, 32, 52),
+            LinearGradientMode.Vertical);
         e.Graphics.FillPath(fill, path);
         using var gloss = new LinearGradientBrush(
             new Rectangle(0, 0, Math.Max(1, rect.Width), Math.Max(1, rect.Height / 2)),
-            Color.FromArgb(34, 255, 255, 255),
+            Color.FromArgb(43, 255, 255, 255),
             Color.FromArgb(0, 255, 255, 255),
             LinearGradientMode.Vertical);
         e.Graphics.SetClip(path);
