@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Net;
@@ -532,12 +533,10 @@ sealed class LocalBridge {
 
     private static int packetStream(AudioPacket packet) => packet.Stream;
 
-    private float[] MixBlock(long timestamp) {
-        var output = new float[FramesPerBlock * 2];
-        // Music is rendered from the per-channel files selected by the Jukebox "OBS" controls.
-        // Stream 0 remains the captured SFX bus; stream 1 would duplicate the original game song.
+    private void MixBlock(long timestamp, float[] output) {
+        Array.Clear(output, 0, FramesPerBlock * 2);
+        // Keep the existing per-channel music design; only stream 0 carries captured SFX.
         MixStream(0, timestamp, output);
-        return output;
     }
 
     private void MixStream(int stream, long timestamp, float[] output) {
@@ -566,24 +565,47 @@ sealed class LocalBridge {
             }
 
             var staleBefore = timestamp - 200_000_000;
-            queue.RemoveAll(packet =>
-                packet.Timestamp + (long)packet.Frames * 1_000_000_000 / packet.SampleRate < staleBefore);
+            while (queue.Count > 0 &&
+                   queue[0].Timestamp + (long)queue[0].Frames * 1_000_000_000 / queue[0].SampleRate < staleBefore)
+                queue.RemoveAt(0);
         }
+    }
+
+    private bool HasAudioClients() {
+        lock (clientsLock) return clients.Count > 0;
     }
 
     private async Task OutputLoopAsync(CancellationToken token) {
         var blockStart = NowNs() - BufferNs;
         var nextTick = Stopwatch.GetTimestamp();
+        const int sampleCount = FramesPerBlock * 2;
+        const int byteCount = sampleCount * sizeof(float);
+
         while (!token.IsCancellationRequested) {
-            var samples = MixBlock(blockStart);
-            var bytes = new byte[samples.Length * sizeof(float)];
-            Buffer.BlockCopy(samples, 0, bytes, 0, bytes.Length);
-            await BroadcastAsync(bytes, WebSocketMessageType.Binary, token);
+            // Do not generate or send continuous silence when no Browser Source is connected,
+            // or when the game has not delivered any captured audio yet.
+            if (captureEnabled && audioSeen && HasAudioClients()) {
+                var samples = ArrayPool<float>.Shared.Rent(sampleCount);
+                var bytes = ArrayPool<byte>.Shared.Rent(byteCount);
+                try {
+                    MixBlock(blockStart, samples);
+                    Buffer.BlockCopy(samples, 0, bytes, 0, byteCount);
+                    await BroadcastAsync(bytes, byteCount, token);
+                }
+                finally {
+                    ArrayPool<float>.Shared.Return(samples, clearArray: false);
+                    ArrayPool<byte>.Shared.Return(bytes, clearArray: false);
+                }
+            }
 
             blockStart += BlockNs;
             nextTick += Math.Max(1, Stopwatch.Frequency / 100);
-            while (Stopwatch.GetTimestamp() < nextTick && !token.IsCancellationRequested)
-                await Task.Delay(1, token);
+            var remainingTicks = nextTick - Stopwatch.GetTimestamp();
+            if (remainingTicks > 0) {
+                var delayMs = (int)Math.Max(1,
+                    Math.Ceiling(remainingTicks * 1000.0 / Stopwatch.Frequency));
+                await Task.Delay(delayMs, token);
+            }
 
             var now = NowNs();
             if (blockStart + BufferNs < now - 100_000_000) {
@@ -621,18 +643,36 @@ sealed class LocalBridge {
         await SendAsync(client, bytes, WebSocketMessageType.Text, token);
     }
 
-    private async Task BroadcastAsync(byte[] data, WebSocketMessageType type, CancellationToken token) {
-        AudioClient[] snapshot;
-        lock (clientsLock) snapshot = clients.ToArray();
-        if (snapshot.Length == 0) return;
-        await Task.WhenAll(snapshot.Select(client => SendAsync(client, data, type, token)));
+    private Task BroadcastAsync(byte[] data, WebSocketMessageType type, CancellationToken token) =>
+        BroadcastSegmentAsync(new ArraySegment<byte>(data), type, token);
+
+    private Task BroadcastAsync(byte[] data, int length, CancellationToken token) =>
+        BroadcastSegmentAsync(new ArraySegment<byte>(data, 0, length), WebSocketMessageType.Binary, token);
+
+    private async Task BroadcastSegmentAsync(ArraySegment<byte> data, WebSocketMessageType type, CancellationToken token) {
+        AudioClient? single = null;
+        AudioClient[]? multiple = null;
+        lock (clientsLock) {
+            if (clients.Count == 1) single = clients[0];
+            else if (clients.Count > 1) multiple = clients.ToArray();
+        }
+
+        if (single is not null) {
+            await SendAsync(single, data, type, token);
+            return;
+        }
+        if (multiple is null) return;
+        await Task.WhenAll(multiple.Select(client => SendAsync(client, data, type, token)));
     }
 
-    private async Task SendAsync(AudioClient client, byte[] data, WebSocketMessageType type, CancellationToken token) {
+    private Task SendAsync(AudioClient client, byte[] data, WebSocketMessageType type, CancellationToken token) =>
+        SendAsync(client, new ArraySegment<byte>(data), type, token);
+
+    private async Task SendAsync(AudioClient client, ArraySegment<byte> data, WebSocketMessageType type, CancellationToken token) {
         await client.SendLock.WaitAsync(token);
         try {
             if (client.Socket.State == WebSocketState.Open)
-                await client.Socket.SendAsync(new ArraySegment<byte>(data), type, true, token);
+                await client.Socket.SendAsync(data, type, true, token);
         }
         catch {
             lock (clientsLock) clients.Remove(client);
