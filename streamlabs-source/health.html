@@ -8,60 +8,66 @@
   <style>
     :root {
       color-scheme: dark;
-      --canvas: #060812;
-      --panel: #090d19;
-      --line: rgba(105, 123, 185, .24);
-      --text: #f2f5ff;
-      --muted: #9caac9;
-      --quiet: #7785a6;
-      --cyan: #45d9ee;
-      --good: #89e2bb;
-      --warn: #f4cd8f;
-      --bad: #ff8b9e;
-      font: 13px/1.45 "Segoe UI", system-ui, sans-serif;
+      --canvas:#090e0e;
+      --surface:#121a19;
+      --surface-raised:#182220;
+      --line:#2b3a36;
+      --line-strong:#43574c;
+      --text:#edf3ed;
+      --muted:#a1afa5;
+      --quiet:#738279;
+      --accent:#c2ee68;
+      --accent-soft:#28391d;
+      --good:#91d995;
+      --warn:#efc16b;
+      --bad:#ee8078;
+      font:13px/1.45 "Segoe UI",system-ui,sans-serif;
     }
     * { box-sizing:border-box; }
     html { min-height:100%; background:var(--canvas); }
     body {
-      isolation:isolate; position:relative; margin:0; min-height:100vh; color:var(--text);
+      margin:0; min-height:100vh; color:var(--text);
       background:
-        radial-gradient(ellipse at 8% 0%, rgba(55,75,235,.17), transparent 38%),
-        radial-gradient(ellipse at 94% 10%, rgba(171,49,214,.13), transparent 36%),
-        linear-gradient(135deg,#080b19 0%,#050711 58%,#070817 100%);
+        radial-gradient(ellipse at 10% 0%,rgba(121,166,63,.10),transparent 36%),
+        linear-gradient(145deg,#0b1110 0%,#080d0c 58%,#0b100f 100%);
     }
-    a { color:var(--cyan); text-decoration:none; }
-    a:hover { color:#b6f3ff; }
+    a { color:var(--accent); text-decoration:none; }
+    a:hover { color:#d8ff91; text-decoration:underline; }
+    a:focus-visible,input:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+
     .wrap { width:min(1040px,calc(100% - 40px)); margin:0 auto; padding:24px 0; }
     header {
       display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px 20px;
-      padding:13px 16px; border:1px solid var(--line); border-radius:12px;
-      background:var(--panel);
+      padding:14px 16px; border:1px solid var(--line); border-left:3px solid var(--accent);
+      background:var(--surface);
     }
-    .brand { display:flex; gap:11px; align-items:center; min-width:0; }
+    .brand { display:flex; gap:12px; align-items:center; min-width:0; }
     .mark {
-      width:34px; height:34px; flex:0 0 34px; border-radius:9px;
-      background:linear-gradient(145deg,#6778e8,#2a4b91 65%,#168caa);
+      width:36px; height:36px; flex:0 0 36px; display:grid; place-items:center;
+      background:var(--accent); color:#172016; font-size:11px; font-weight:800;
     }
-    .eyebrow { color:var(--cyan); font-size:9px; font-weight:700; letter-spacing:.12em; }
+    .mark::after { content:"SJ"; }
+    .eyebrow { color:var(--accent); font-size:9px; font-weight:750; letter-spacing:.13em; }
     h1 { margin:2px 0 0; font-size:20px; line-height:1.2; font-weight:650; letter-spacing:-.02em; }
     .subtitle { margin:2px 0 0; color:var(--muted); font-size:11px; }
     .overall {
       display:flex; align-items:center; gap:8px; max-width:100%;
-      padding:6px 10px; border:1px solid var(--line); border-radius:9px;
-      background:#080c17; color:var(--muted); font-size:11px;
+      padding:7px 10px; border:1px solid var(--line); background:#0d1412;
+      color:var(--muted); font-size:11px;
     }
     .overall span:last-child { overflow-wrap:anywhere; }
-    .dot { width:7px; height:7px; flex:0 0 7px; border-radius:50%; background:var(--warn); }
+    .dot { width:7px; height:7px; flex:0 0 7px; background:var(--warn); }
     .overall[data-state="ok"] .dot { background:var(--good); }
     .overall[data-state="bad"] .dot { background:var(--bad); }
 
-    .section { margin-top:19px; min-width:0; }
+    .section { margin-top:20px; min-width:0; }
     .section-head {
       display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap;
-      gap:6px 12px; margin-bottom:8px;
+      gap:6px 12px; margin-bottom:9px;
     }
-    h2 { margin:0; font-size:13px; font-weight:650; }
+    h2 { margin:0; font-size:13px; font-weight:700; letter-spacing:.01em; }
     .section-note { color:var(--quiet); font-size:10px; overflow-wrap:anywhere; }
+
     .status-list {
       display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px;
       border:0; min-width:0; align-items:stretch;
@@ -70,24 +76,20 @@
     .status-row, .track, .stat, header, .bottom { overflow:hidden; }
     .status-row {
       display:grid; grid-template-columns:24px minmax(0,1fr); grid-template-rows:auto auto;
-      align-items:start; gap:4px 8px; min-height:100px; min-width:0; padding:12px;
-      border:1px solid var(--line); border-radius:11px; background:var(--panel);
-      overflow-wrap:anywhere;
+      align-items:start; gap:4px 9px; min-height:108px; min-width:0; padding:13px;
+      border:1px solid var(--line); border-top:2px solid var(--accent);
+      background:var(--surface); overflow-wrap:anywhere;
     }
-    .status-row:nth-child(1) { border-top-color:rgba(99,132,255,.55); }
-    .status-row:nth-child(2) { border-top-color:rgba(69,217,238,.50); }
-    .status-row:nth-child(3) { border-top-color:rgba(237,86,190,.50); }
     .number {
       grid-column:1; grid-row:1 / span 2; display:grid; place-items:center;
-      width:23px; height:23px; border-radius:7px; color:var(--cyan);
-      background:#111a2d; border:1px solid var(--line); font-size:9px;
-      font-variant-numeric:tabular-nums;
+      width:23px; height:23px; color:var(--accent); background:var(--accent-soft);
+      border:1px solid #40532e; font-size:9px; font-variant-numeric:tabular-nums;
     }
     .status-row > div:nth-child(2) { grid-column:2; min-width:0; }
     .status-name { font-size:12px; font-weight:650; overflow-wrap:anywhere; }
     .status-detail { margin-top:3px; color:var(--muted); font-size:10px; overflow-wrap:anywhere; }
     .status-value {
-      grid-column:2; color:var(--muted); font-size:11px; font-weight:650;
+      grid-column:2; color:var(--muted); font-size:11px; font-weight:700;
       text-align:left; white-space:normal; overflow-wrap:anywhere;
     }
     [data-tone="ok"] { color:var(--good) !important; }
@@ -100,8 +102,8 @@
     }
     .track {
       display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:center;
-      min-width:0; padding:11px 12px; border:1px solid var(--line); border-radius:10px;
-      background:var(--panel);
+      min-width:0; padding:11px 12px; border:1px solid var(--line);
+      border-left:2px solid var(--line-strong); background:var(--surface);
     }
     .track > div:first-child { min-width:0; }
     .track-name { font-size:12px; font-weight:650; overflow-wrap:anywhere; }
@@ -109,32 +111,35 @@
     .track-state { color:var(--muted); font-size:10px; text-align:right; white-space:normal; overflow-wrap:anywhere; }
     .empty {
       grid-column:1 / -1; color:var(--muted); font-size:11px; padding:13px;
-      border:1px dashed var(--line); border-radius:10px; background:rgba(8,12,23,.85);
+      border:1px dashed var(--line); background:#0d1412;
     }
+
     .diagnostics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; border:0; min-width:0; }
     .stat {
       min-width:0; padding:11px 12px; border:1px solid var(--line);
-      border-radius:10px; background:var(--panel);
+      border-top:2px solid var(--line-strong); background:var(--surface);
     }
     .stat span { display:block; margin-bottom:3px; color:var(--quiet); font-size:9px; overflow-wrap:anywhere; }
     .stat strong { font-size:15px; font-weight:650; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+
     .safe-control {
       display:flex; align-items:center; gap:7px; min-width:0; color:var(--muted);
-      font-size:10px; padding:7px 9px; border:1px solid var(--line);
-      border-radius:9px; background:var(--panel);
+      font-size:10px; padding:7px 9px; border:1px solid var(--line); background:var(--surface);
     }
-    .safe-control input { accent-color:var(--cyan); }
+    .safe-control input { accent-color:var(--accent); }
     body[data-safe="on"] .diagnostics { display:none; }
     body[data-safe="on"] .track-meta { display:none; }
     body[data-safe="on"] #key-detail { display:none; }
     body[data-safe="on"] .links a[href="/health.json"] { display:none; }
+
     .bottom {
       display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center;
-      gap:10px 14px; margin-top:19px; padding:10px 12px;
-      border:1px solid var(--line); border-radius:10px; background:var(--panel);
+      gap:10px 14px; margin-top:20px; padding:11px 12px;
+      border:1px solid var(--line); border-top:2px solid var(--accent); background:var(--surface);
     }
     .links { display:flex; flex-wrap:wrap; gap:8px 14px; font-size:10px; }
     footer { color:var(--quiet); font-size:9px; text-align:right; overflow-wrap:anywhere; }
+
     @media (max-width:860px) {
       .wrap { width:calc(100% - 30px); padding-top:18px; }
       .status-list { grid-template-columns:1fr; }
@@ -163,14 +168,8 @@
       .bottom { align-items:flex-start; flex-direction:column; }
       footer { text-align:left; }
     }
-  
-    a:focus-visible, input:focus-visible {
-      outline:2px solid var(--cyan);
-      outline-offset:3px;
-    }
-    button, a, input { -webkit-tap-highlight-color:transparent; }
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { scroll-behavior:auto !important; transition:none !important; }
+    @media (prefers-reduced-motion:reduce) {
+      *,*::before,*::after { scroll-behavior:auto !important; transition:none !important; }
     }
   </style>
 </head>
@@ -180,9 +179,9 @@
       <div class="brand">
         <div class="mark" aria-hidden="true"></div>
         <div>
-          <div class="eyebrow">JUKEBOX BRIDGE</div>
+          <div class="eyebrow">STREAMLABS JUKEBOX</div>
           <h1>Bridge status</h1>
-          <p class="subtitle">Local audio routing.</p>
+          <p class="subtitle">Local audio bridge</p>
         </div>
       </div>
       <div class="overall" id="overall" data-state="loading"><span class="dot"></span><span id="overall-text">Checking…</span></div>
@@ -379,7 +378,5 @@
     refresh();
     setInterval(refresh, 2500);
   </script>
-</body>
-</html>
 </body>
 </html>
