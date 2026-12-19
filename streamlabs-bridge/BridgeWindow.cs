@@ -704,16 +704,16 @@ public sealed class BridgeWindow : Form
             Padding = new Padding(4, 0, 4, 0),
             Margin = new Padding(0, 0, 7, 0),
             FlatStyle = FlatStyle.Flat,
-            BackColor = primary ? Color.FromArgb(95, 105, 205) : GlassInset,
+            BackColor = primary ? Color.FromArgb(44, 71, 108) : GlassInset,
             ForeColor = MainText,
             Cursor = Cursors.Hand,
             Font = new Font("Segoe UI Semibold", 8F, FontStyle.Bold)
         };
         button.FlatAppearance.BorderSize = 1;
-        button.FlatAppearance.BorderColor = primary ? Accent : GlassLine;
+        button.FlatAppearance.BorderColor = primary ? Cyan : GlassLine;
         button.FlatAppearance.MouseOverBackColor = primary
-            ? Color.FromArgb(115, 126, 229) : Color.FromArgb(50, 61, 95);
-        button.FlatAppearance.MouseDownBackColor = Color.FromArgb(57, 65, 120);
+            ? Color.FromArgb(58, 91, 135) : Color.FromArgb(50, 61, 95);
+        button.FlatAppearance.MouseDownBackColor = Color.FromArgb(32, 53, 83);
         button.Click += (_, _) => action();
         return button;
     }
@@ -917,7 +917,7 @@ internal sealed class GlassPanel : Panel
         DoubleBuffered = true;
         // Opaque panel backing prevents transparent child controls from showing stale
         // text or controls underneath the glass surface.
-        BackColor = Color.FromArgb(25, 32, 52);
+        BackColor = Color.FromArgb(16, 23, 39);
         ResizeRedraw = true;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
     }
@@ -927,17 +927,18 @@ internal sealed class GlassPanel : Panel
         var rect = ClientRectangle;
         if (rect.Width <= 0 || rect.Height <= 0) return;
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        e.Graphics.Clear(Color.FromArgb(20, 27, 46));
+        e.Graphics.Clear(Color.FromArgb(8, 11, 22));
         using var path = Rounded(rect, 13);
         using var fill = new LinearGradientBrush(
             rect,
-            Color.FromArgb(255, 67, 78, 111),
-            Color.FromArgb(255, 24, 32, 52),
+            // Match the Health Dashboard's darker navy glass cards.
+            Color.FromArgb(255, 43, 52, 81),
+            Color.FromArgb(255, 22, 29, 48),
             LinearGradientMode.Vertical);
         e.Graphics.FillPath(fill, path);
         using var gloss = new LinearGradientBrush(
             new Rectangle(0, 0, Math.Max(1, rect.Width), Math.Max(1, rect.Height / 2)),
-            Color.FromArgb(43, 255, 255, 255),
+            Color.FromArgb(25, 255, 255, 255),
             Color.FromArgb(0, 255, 255, 255),
             LinearGradientMode.Vertical);
         e.Graphics.SetClip(path);
