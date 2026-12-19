@@ -306,15 +306,7 @@ sealed class LocalBridge {
         var flags = ReadU32(data, 12);
         var path = ReadText(data, 264, 1024);
         var name = ReadText(data, 168, 96);
-        var extension = Path.GetExtension(path.AsSpan());
-        var supported = Path.IsPathRooted(path) && (
-            extension.Equals(".mp3".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
-            extension.Equals(".ogg".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
-            extension.Equals(".oga".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
-            extension.Equals(".wav".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
-            extension.Equals(".m4a".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
-            extension.Equals(".mp4".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
-            extension.Equals(".aac".AsSpan(), StringComparison.OrdinalIgnoreCase));
+        var supported = IsSupportedAudioPath(path);
         var epoch = unchecked((int)ReadU32(data, 16));
         var position = SafeDouble(ReadDouble(data, 24), 0);
         var rate = Math.Clamp(SafeDouble(ReadDouble(data, 32), 1), 0.05, 8.0);
@@ -407,6 +399,19 @@ sealed class LocalBridge {
 
     private Task BroadcastJsonAsync(object message, CancellationToken token) =>
         BroadcastAsync(JsonSerializer.SerializeToUtf8Bytes(message), WebSocketMessageType.Text, token);
+
+    // Kept synchronous so the span-based extension check remains C# 12/.NET 8 compatible.
+    private static bool IsSupportedAudioPath(string path) {
+        if (!Path.IsPathRooted(path)) return false;
+        var extension = Path.GetExtension(path.AsSpan());
+        return extension.Equals(".mp3".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".ogg".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".oga".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".wav".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".m4a".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".mp4".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".aac".AsSpan(), StringComparison.OrdinalIgnoreCase);
+    }
 
     private static float SafeVolume(float value) =>
         float.IsFinite(value) ? Math.Clamp(value, 0f, 1f) : 0f;
