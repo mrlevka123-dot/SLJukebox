@@ -362,7 +362,7 @@ public sealed class BridgeWindow : Form
         return heading;
     }
 
-hero removal    private Control BuildStatusCards()
+    private Control BuildStatusCards()
     {
         var grid = new TableLayoutPanel
         {
