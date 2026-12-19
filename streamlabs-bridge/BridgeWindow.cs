@@ -108,29 +108,51 @@ public sealed class BridgeWindow : Form
         header.Controls.AddRange(new Control[] { mark, eyebrow, title, _safeMode });
         root.Controls.Add(header, 0, 0);
 
-        var summary = new Panel { Dock = DockStyle.Fill, BackColor = Surface, Padding = new Padding(15, 0, 15, 0) };
+        var summary = new Panel { Dock = DockStyle.Fill, BackColor = Surface, Padding = new Padding(15, 7, 15, 7) };
+        var summaryLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Surface,
+            ColumnCount = 2,
+            RowCount = 2,
+            Margin = new Padding(0),
+            Padding = new Padding(0)
+        };
+        summaryLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
+        summaryLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
+        summaryLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 25));
+        summaryLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
         var summaryTitle = new Label
         {
             Text = "Local audio service",
             Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold),
             ForeColor = MainText,
-            AutoSize = true,
-            Location = new Point(15, 9)
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft,
+            AutoEllipsis = true
         };
+        _overall.Text = "Checking…";
+        _overall.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+        _overall.ForeColor = Amber;
+        _overall.Dock = DockStyle.Fill;
+        _overall.AutoSize = false;
+        _overall.AutoEllipsis = true;
+        _overall.TextAlign = ContentAlignment.MiddleRight;
         var summaryText = new Label
         {
             Text = "Connects Geometry Dash to your Streamlabs Browser Source on this PC.",
             Font = new Font("Segoe UI", 8.5F),
             ForeColor = MutedText,
-            AutoSize = true,
-            Location = new Point(15, 31)
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft,
+            AutoEllipsis = true
         };
-        _overall.Text = "Checking…";
-        _overall.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
-        _overall.ForeColor = Amber;
-        _overall.AutoSize = true;
-        summary.Controls.AddRange(new Control[] { summaryTitle, summaryText, _overall });
-        summary.Resize += (_, _) => _overall.Location = new Point(Math.Max(15, summary.ClientSize.Width - _overall.PreferredWidth - 16), 19);
+        summaryLayout.Controls.Add(summaryTitle, 0, 0);
+        summaryLayout.Controls.Add(_overall, 1, 0);
+        summaryLayout.Controls.Add(summaryText, 0, 1);
+        summaryLayout.SetColumnSpan(summaryText, 2);
+        summary.Controls.Add(summaryLayout);
         root.Controls.Add(summary, 0, 1);
 
         var statusPanel = new TableLayoutPanel
