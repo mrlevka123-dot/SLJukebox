@@ -73,7 +73,7 @@ public sealed class BridgeWindow : Form
             Dock = DockStyle.Fill,
             ColumnCount = 1,
             RowCount = 2,
-            BackColor = Canvas,
+            BackColor = Color.Transparent,
             Margin = new Padding(0),
             Padding = new Padding(0)
         };
@@ -885,25 +885,47 @@ internal sealed class GlowCanvas : Panel
     {
         DoubleBuffered = true;
         ResizeRedraw = true;
+        BackColor = Color.FromArgb(5, 7, 16);
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
     }
 
     protected override void OnPaintBackground(PaintEventArgs e)
     {
-        e.Graphics.Clear(Color.FromArgb(6, 8, 18));
-        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        var rect = ClientRectangle;
+        if (rect.Width <= 0 || rect.Height <= 0) return;
 
-        // Saturated but low-luminance color fields keep the canvas nearly black
-        // while adding distinct indigo, violet and teal atmosphere.
-        using var blue = new SolidBrush(Color.FromArgb(48, 34, 58, 220));
-        using var violet = new SolidBrush(Color.FromArgb(45, 122, 34, 198));
-        using var teal = new SolidBrush(Color.FromArgb(39, 8, 153, 170));
-        using var magenta = new SolidBrush(Color.FromArgb(30, 180, 35, 136));
+        e.Graphics.SmoothingMode = SmoothingMode.HighQuality;
+        using (var baseGradient = new LinearGradientBrush(
+            rect,
+            Color.FromArgb(255, 7, 10, 23),
+            Color.FromArgb(255, 3, 5, 13),
+            42f))
+        {
+            e.Graphics.FillRectangle(baseGradient, rect);
+        }
 
-        e.Graphics.FillEllipse(blue, -Width / 4, -Height / 3, Width * 3 / 5, Height * 4 / 5);
-        e.Graphics.FillEllipse(violet, Width / 2, -Height / 4, Width * 3 / 5, Height * 4 / 5);
-        e.Graphics.FillEllipse(teal, Width / 3, Height / 2, Width * 2 / 3, Height);
-        e.Graphics.FillEllipse(magenta, Width / 8, Height / 3, Width / 2, Height * 3 / 4);
+        // All color lives on the canvas behind the cards, not inside the cards.
+        PaintGlow(e.Graphics, new Rectangle(-Width / 5, -Height / 3, Width * 3 / 5, Height * 4 / 5),
+            Color.FromArgb(76, 43, 62, 255));
+        PaintGlow(e.Graphics, new Rectangle(Width * 3 / 5, -Height / 4, Width * 3 / 5, Height * 4 / 5),
+            Color.FromArgb(66, 174, 48, 255));
+        PaintGlow(e.Graphics, new Rectangle(Width / 3, Height / 2, Width * 2 / 3, Height * 3 / 4),
+            Color.FromArgb(54, 0, 174, 205));
+        PaintGlow(e.Graphics, new Rectangle(Width / 10, Height / 3, Width / 2, Height * 3 / 4),
+            Color.FromArgb(35, 213, 37, 153));
+    }
+
+    private static void PaintGlow(Graphics graphics, Rectangle bounds, Color center)
+    {
+        if (bounds.Width < 2 || bounds.Height < 2) return;
+        using var path = new GraphicsPath();
+        path.AddEllipse(bounds);
+        using var glow = new PathGradientBrush(path)
+        {
+            CenterColor = center,
+            SurroundColors = new[] { Color.FromArgb(0, center.R, center.G, center.B) }
+        };
+        graphics.FillPath(glow, path);
     }
 }
 
@@ -921,41 +943,21 @@ internal sealed class GlassPanel : Panel
     {
         _glowColor = glowColor;
         DoubleBuffered = true;
-        BackColor = Color.FromArgb(8, 12, 24);
+        BackColor = Color.FromArgb(8, 11, 21);
         ResizeRedraw = true;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
     }
-
-    private Color Tint(Color baseColor, float amount) => Color.FromArgb(
-        255,
-        (int)(baseColor.R * (1f - amount) + _glowColor.R * amount),
-        (int)(baseColor.G * (1f - amount) + _glowColor.G * amount),
-        (int)(baseColor.B * (1f - amount) + _glowColor.B * amount));
 
     protected override void OnPaintBackground(PaintEventArgs e)
     {
         var rect = ClientRectangle;
         if (rect.Width <= 0 || rect.Height <= 0) return;
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        e.Graphics.Clear(Color.FromArgb(6, 8, 18));
+
+        // Flat near-black navy surface. Color gradients are reserved for the window canvas.
         using var path = Rounded(rect, 13);
-
-        // Dark, accent-tinted glass: no pale grey/white reflection wash.
-        using var fill = new LinearGradientBrush(
-            rect,
-            Tint(Color.FromArgb(14, 18, 34), 0.23f),
-            Tint(Color.FromArgb(7, 10, 22), 0.12f),
-            LinearGradientMode.Vertical);
+        using var fill = new SolidBrush(Color.FromArgb(255, 8, 11, 21));
         e.Graphics.FillPath(fill, path);
-
-        using var colorGlow = new LinearGradientBrush(
-            new Rectangle(0, 0, Math.Max(1, rect.Width), Math.Max(1, rect.Height / 3)),
-            Color.FromArgb(38, _glowColor),
-            Color.FromArgb(0, _glowColor),
-            LinearGradientMode.Vertical);
-        e.Graphics.SetClip(path);
-        e.Graphics.FillRectangle(colorGlow, 0, 0, rect.Width, rect.Height / 3);
-        e.Graphics.ResetClip();
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -967,10 +969,8 @@ internal sealed class GlassPanel : Panel
         if (rect.Width <= 0 || rect.Height <= 0) return;
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
         using var path = Rounded(rect, 13);
-        using var border = new Pen(Color.FromArgb(105, _glowColor), 1F);
+        using var border = new Pen(Color.FromArgb(76, _glowColor), 1F);
         e.Graphics.DrawPath(border, path);
-        using var highlight = new Pen(Color.FromArgb(32, _glowColor), 1F);
-        e.Graphics.DrawLine(highlight, 16, 1, Math.Max(16, rect.Width - 16), 1);
     }
 
     private static GraphicsPath Rounded(Rectangle rect, int radius)
