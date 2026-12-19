@@ -100,6 +100,7 @@ sealed class LocalBridge {
         public double Position, Rate = 1, Offset, LoopStart, LoopEnd;
         public float Gain, Volume;
         public long LastBroadcast;
+        public long LastFileCheck;
     }
     private readonly long[] lastEffectsReceived = new long[2];
     private readonly int[] effectsPorts = new int[2];
@@ -314,8 +315,6 @@ sealed class LocalBridge {
             extension.Equals(".m4a".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
             extension.Equals(".mp4".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
             extension.Equals(".aac".AsSpan(), StringComparison.OrdinalIgnoreCase));
-        var available = supported && File.Exists(path);
-        var playing = available && (flags & 1) != 0 && (flags & 2) != 0;
         var epoch = unchecked((int)ReadU32(data, 16));
         var position = SafeDouble(ReadDouble(data, 24), 0);
         var rate = Math.Clamp(SafeDouble(ReadDouble(data, 32), 1), 0.05, 8.0);
@@ -326,12 +325,23 @@ sealed class LocalBridge {
         var loopStart = Math.Max(0, SafeDouble(ReadDouble(data, 1420), 0));
         var loopEnd = Math.Max(0, SafeDouble(ReadDouble(data, 1428), 0));
         var shouldBroadcast = false;
+        var available = false;
+        var playing = false;
 
         lock (songLock) {
             if (!songs.TryGetValue(channel, out var track)) {
                 track = new SongTrack();
                 songs[channel] = track;
             }
+
+            var pathChanged = track.Path != path || track.Epoch != epoch;
+            if (pathChanged || now - track.LastFileCheck >= 1_000_000_000) {
+                track.Active = supported && File.Exists(path);
+                track.LastFileCheck = now;
+            }
+
+            available = track.Active;
+            playing = available && (flags & 1) != 0 && (flags & 2) != 0;
             shouldBroadcast = track.Path != path || track.Name != name || track.Epoch != epoch ||
                 track.Playing != playing || track.Active != available ||
                 track.Looping != looping || Math.Abs(track.Gain - gain) > 0.01f ||
@@ -341,7 +351,6 @@ sealed class LocalBridge {
             track.Path = path;
             track.Name = name;
             track.Epoch = epoch;
-            track.Active = available;
             track.Playing = playing;
             track.Looping = looping;
             track.Position = position;
