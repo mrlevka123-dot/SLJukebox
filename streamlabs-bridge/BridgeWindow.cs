@@ -932,6 +932,7 @@ internal sealed class GlowCanvas : Panel
 internal sealed class GlassPanel : Panel
 {
     private Color _glowColor;
+    private Region? _roundedRegion;
 
     public Color GlowColor
     {
@@ -948,16 +949,36 @@ internal sealed class GlassPanel : Panel
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
     }
 
+    protected override void OnSizeChanged(EventArgs e)
+    {
+        base.OnSizeChanged(e);
+        UpdateRoundedRegion();
+    }
+
+    private void UpdateRoundedRegion()
+    {
+        if (ClientSize.Width < 2 || ClientSize.Height < 2) return;
+
+        // Clip the actual child-window region to the same rounded path as the fill.
+        // Without this, WinForms leaves square/triangular background fragments in
+        // the corners where the parent canvas should show through.
+        using var path = Rounded(new Rectangle(0, 0, ClientSize.Width, ClientSize.Height), 13);
+        var next = new Region(path);
+        var previous = _roundedRegion;
+        _roundedRegion = next;
+        Region = next;
+        previous?.Dispose();
+    }
+
     protected override void OnPaintBackground(PaintEventArgs e)
     {
         var rect = ClientRectangle;
         if (rect.Width <= 0 || rect.Height <= 0) return;
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
 
-        // Flat near-black navy surface. Color gradients are reserved for the window canvas.
-        using var path = Rounded(rect, 13);
+        // Solid near-black navy surface; the parent paints all background gradients.
         using var fill = new SolidBrush(Color.FromArgb(255, 8, 11, 21));
-        e.Graphics.FillPath(fill, path);
+        e.Graphics.FillRectangle(fill, rect);
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -983,5 +1004,15 @@ internal sealed class GlassPanel : Panel
         path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
         path.CloseFigure();
         return path;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _roundedRegion?.Dispose();
+            _roundedRegion = null;
+        }
+        base.Dispose(disposing);
     }
 }
