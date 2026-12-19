@@ -305,9 +305,15 @@ sealed class LocalBridge {
         var flags = ReadU32(data, 12);
         var path = ReadText(data, 264, 1024);
         var name = ReadText(data, 168, 96);
-        var extension = Path.GetExtension(path).ToLowerInvariant();
-        var supported = Path.IsPathRooted(path) && extension is
-            ".mp3" or ".ogg" or ".oga" or ".wav" or ".m4a" or ".mp4" or ".aac";
+        var extension = Path.GetExtension(path.AsSpan());
+        var supported = Path.IsPathRooted(path) && (
+            extension.Equals(".mp3".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".ogg".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".oga".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".wav".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".m4a".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".mp4".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".aac".AsSpan(), StringComparison.OrdinalIgnoreCase));
         var available = supported && File.Exists(path);
         var playing = available && (flags & 1) != 0 && (flags & 2) != 0;
         var epoch = unchecked((int)ReadU32(data, 16));
@@ -364,7 +370,7 @@ sealed class LocalBridge {
                 looping,
                 loopStart,
                 loopEnd,
-                name = ReadText(data, 168, 96)
+                name
             }, token);
         }
     }
