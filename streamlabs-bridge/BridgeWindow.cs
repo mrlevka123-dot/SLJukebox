@@ -55,6 +55,8 @@ public sealed class BridgeWindow : Form
         ForeColor = MainText;
         Font = new Font("Segoe UI", 9F);
         AutoScaleMode = AutoScaleMode.Dpi;
+        DoubleBuffered = true;
+        ResizeRedraw = true;
 
         BuildLayout();
         _timer.Tick += async (_, _) => await RefreshStatusAsync();
@@ -705,6 +707,7 @@ public sealed class BridgeWindow : Form
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         _timer.Stop();
+        _timer.Dispose();
         _http.Dispose();
         _toolTip.Dispose();
         base.OnFormClosing(e);
