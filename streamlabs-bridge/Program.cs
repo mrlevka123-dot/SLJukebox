@@ -59,20 +59,12 @@ sealed class TimerResolution : IDisposable {
 
 sealed class AudioPacket {
     public required int Stream { get; init; }
-    public required long Timestamp { get; init; }
+    public required long Timestamp { get; set; }
     public required uint Sequence { get; init; }
     public required uint SampleRate { get; init; }
     public required int Frames { get; init; }
     public required float[] Samples { get; init; }
 
-    public AudioPacket WithTimestamp(long timestamp) => new() {
-        Stream = this.Stream,
-        Timestamp = timestamp,
-        Sequence = this.Sequence,
-        SampleRate = this.SampleRate,
-        Frames = this.Frames,
-        Samples = this.Samples
-    };
 }
 
 sealed class AudioClient(WebSocket socket) {
@@ -439,7 +431,7 @@ sealed class LocalBridge {
                 var waiting = pending.Dequeue();
                 var translated = waiting.Timestamp;
                 if (clock.Translate(ref translated) && IsCurrent(translated, now))
-                    QueuePacket(waiting.WithTimestamp(translated));
+                    { waiting.Timestamp = translated; QueuePacket(waiting); }
                 else
                     ArrayPool<float>.Shared.Return(waiting.Samples, clearArray: false);
             }
@@ -575,26 +567,52 @@ sealed class LocalBridge {
     private void MixStream(int stream, long timestamp, float[] output) {
         var gain = stream == 0 ? SafeVolume(Volatile.Read(ref effectsVolume)) : 0f;
         if (gain <= 0f) return;
+
         lock (queueLock) {
             var queue = queues[stream];
+            var packetIndex = 0;
+            AudioPacket? packet = null;
+            long packetEnd = 0;
+
             for (var frame = 0; frame < FramesPerBlock; frame++) {
                 var sampleTime = timestamp + (long)frame * 1_000_000_000 / SampleRate;
-                foreach (var packet in queue) {
-                    if (sampleTime < packet.Timestamp) break;
-                    var duration = (long)packet.Frames * 1_000_000_000 / packet.SampleRate;
-                    if (sampleTime >= packet.Timestamp + duration) continue;
 
-                    var position = (sampleTime - packet.Timestamp) * (double)packet.SampleRate / 1_000_000_000;
-                    var a = Math.Clamp((int)position, 0, packet.Frames - 1);
-                    var b = Math.Min(a + 1, packet.Frames - 1);
-                    var blend = Math.Clamp(position - a, 0, 1);
-                    for (var channel = 0; channel < 2; channel++) {
-                        var from = packet.Samples[a * 2 + channel];
-                        var to = packet.Samples[b * 2 + channel];
-                        output[frame * 2 + channel] += (float)(from + (to - from) * blend) * gain;
+                while (packetIndex < queue.Count) {
+                    var candidate = queue[packetIndex];
+                    if (sampleTime < candidate.Timestamp) {
+                        packet = null;
+                        break;
                     }
+
+                    packetEnd = candidate.Timestamp +
+                        (long)candidate.Frames * 1_000_000_000 / candidate.SampleRate;
+                    if (sampleTime >= packetEnd) {
+                        packetIndex++;
+                        continue;
+                    }
+
+                    packet = candidate;
                     break;
                 }
+
+                if (packet is null || sampleTime < packet.Timestamp || sampleTime >= packetEnd)
+                    continue;
+
+                var position = (sampleTime - packet.Timestamp) *
+                    (double)packet.SampleRate / 1_000_000_000;
+                var a = Math.Clamp((int)position, 0, packet.Frames - 1);
+                var b = Math.Min(a + 1, packet.Frames - 1);
+                var blend = Math.Clamp(position - a, 0, 1);
+                var outputIndex = frame * 2;
+                var sampleIndex = a * 2;
+                var nextIndex = b * 2;
+
+                output[outputIndex] +=
+                    (float)(packet.Samples[sampleIndex] +
+                    (packet.Samples[nextIndex] - packet.Samples[sampleIndex]) * blend) * gain;
+                output[outputIndex + 1] +=
+                    (float)(packet.Samples[sampleIndex + 1] +
+                    (packet.Samples[nextIndex + 1] - packet.Samples[sampleIndex + 1]) * blend) * gain;
             }
 
             var staleBefore = timestamp - 200_000_000;
@@ -618,9 +636,9 @@ sealed class LocalBridge {
         const int byteCount = sampleCount * sizeof(float);
 
         while (!token.IsCancellationRequested) {
-            // Do not generate or send continuous silence when no Browser Source is connected,
-            // or when the game has not delivered any captured audio yet.
-            if (captureEnabled && audioSeen && HasAudioClients()) {
+            var shouldStream = captureEnabled && audioSeen && HasAudioClients();
+
+            if (shouldStream) {
                 var samples = ArrayPool<float>.Shared.Rent(sampleCount);
                 var bytes = ArrayPool<byte>.Shared.Rent(byteCount);
                 try {
@@ -632,10 +650,15 @@ sealed class LocalBridge {
                     ArrayPool<float>.Shared.Return(samples, clearArray: false);
                     ArrayPool<byte>.Shared.Return(bytes, clearArray: false);
                 }
+
+                blockStart += BlockNs;
+                nextTick += Math.Max(1, Stopwatch.Frequency / 100);
+            }
+            else {
+                // No listener or no game audio: avoid mixing, allocating, and waking 100x/sec.
+                nextTick = Stopwatch.GetTimestamp() + Math.Max(1, Stopwatch.Frequency / 10);
             }
 
-            blockStart += BlockNs;
-            nextTick += Math.Max(1, Stopwatch.Frequency / 100);
             var remainingTicks = nextTick - Stopwatch.GetTimestamp();
             if (remainingTicks > 0) {
                 var delayMs = (int)Math.Max(1,
@@ -644,10 +667,11 @@ sealed class LocalBridge {
             }
 
             var now = NowNs();
-            if (blockStart + BufferNs < now - 100_000_000) {
+            if (!shouldStream || blockStart + BufferNs < now - 100_000_000) {
                 blockStart = now - BufferNs;
                 nextTick = Stopwatch.GetTimestamp();
             }
+
             if (connected && now - Interlocked.Read(ref lastSongReceived) > 1_000_000_000) {
                 connected = false;
                 audioSeen = false;
@@ -733,30 +757,43 @@ sealed class LocalBridge {
     }
 
     private bool ReadTag(byte[] data, int size, int tagOffset) {
-        if (key is null || size < tagOffset + 16) return false;
-        var body = new byte[size - 16];
-        Buffer.BlockCopy(data, 0, body, 0, tagOffset);
+        var localKey = key;
+        // Largest supported datagram is the fixed-size v3 effects packet (4156 bytes).
+        if (localKey is null || size > 4156 || size < 16 || tagOffset < 0 || tagOffset > size - 16)
+            return false;
+
+        Span<byte> body = stackalloc byte[size - 16];
+        Span<byte> digest = stackalloc byte[32];
+        data.AsSpan(0, tagOffset).CopyTo(body);
         var tail = size - tagOffset - 16;
-        if (tail > 0) Buffer.BlockCopy(data, tagOffset + 16, body, tagOffset, tail);
-        var digest = HMACSHA256.HashData(key, body);
-        return CryptographicOperations.FixedTimeEquals(digest.AsSpan(0, 16), data.AsSpan(tagOffset, 16));
+        if (tail > 0) data.AsSpan(tagOffset + 16, tail).CopyTo(body[tagOffset..]);
+        HMACSHA256.HashData(localKey, body, digest);
+        return CryptographicOperations.FixedTimeEquals(digest[..16], data.AsSpan(tagOffset, 16));
     }
 
     private void Sign(byte[] data, int size, int tagOffset) {
-        if (key is null) return;
-        var body = new byte[size - 16];
-        Buffer.BlockCopy(data, 0, body, 0, tagOffset);
+        var localKey = key;
+        if (localKey is null || size > 4156 || size < 16 || tagOffset < 0 || tagOffset > size - 16)
+            return;
+
+        Span<byte> body = stackalloc byte[size - 16];
+        Span<byte> digest = stackalloc byte[32];
+        data.AsSpan(0, tagOffset).CopyTo(body);
         var tail = size - tagOffset - 16;
-        if (tail > 0) Buffer.BlockCopy(data, tagOffset + 16, body, tagOffset, tail);
-        var digest = HMACSHA256.HashData(key, body);
-        digest.AsSpan(0, 16).CopyTo(data.AsSpan(tagOffset, 16));
+        if (tail > 0) data.AsSpan(tagOffset + 16, tail).CopyTo(body[tagOffset..]);
+        HMACSHA256.HashData(localKey, body, digest);
+        digest[..16].CopyTo(data.AsSpan(tagOffset, 16));
     }
 
-    private static bool IsCurrent(long timestamp, long now) =>
+        private static bool IsCurrent(long timestamp, long now) =>
         timestamp <= now + 1_000_000_000 && timestamp + 1_000_000_000 >= now;
 
-    private static bool HasMagic(byte[] data, string magic) =>
-        data.Length >= 8 && Encoding.ASCII.GetBytes(magic).AsSpan().SequenceEqual(data.AsSpan(0, 8));
+    private static bool HasMagic(byte[] data, string magic) {
+        if (data.Length < 8 || magic.Length != 8) return false;
+        Span<byte> expected = stackalloc byte[8];
+        Encoding.ASCII.GetBytes(magic.AsSpan(), expected);
+        return expected.SequenceEqual(data.AsSpan(0, 8));
+    }
 
     private static uint ReadU32(byte[] data, int offset) =>
         BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset, 4));
