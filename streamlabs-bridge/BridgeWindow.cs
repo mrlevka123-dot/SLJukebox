@@ -553,7 +553,8 @@ public sealed class BridgeWindow : Form
         _polling = true;
         try
         {
-            using var response = await _http.GetAsync(HealthUrl);
+            var healthUrl = _streamerSafeMode ? HealthUrl : HealthUrl + "?details=1";
+            using var response = await _http.GetAsync(healthUrl);
             response.EnsureSuccessStatusCode();
             using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             var root = document.RootElement;
@@ -585,11 +586,14 @@ public sealed class BridgeWindow : Form
                 var name = GetString(track.Value, "name", "Selected song");
                 var exists = GetBool(track.Value, "fileExists");
                 var playing = GetBool(track.Value, "playing");
+                var filePath = GetString(track.Value, "filePath", "");
                 _songValue.Text = name.Length > 22 ? name[..19] + "…" : name;
                 _songValue.ForeColor = exists && playing ? Good : Waiting;
                 _songDetail.Text = !exists
                     ? "Replacement file unavailable."
                     : playing ? "File ready · playing." : "File ready · paused.";
+                if (!_streamerSafeMode && !string.IsNullOrWhiteSpace(filePath))
+                    _songDetail.Text = filePath;
             }
 
             var voicePackets = GetLong(root, "voicePacketsReceived");
