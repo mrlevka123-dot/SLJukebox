@@ -335,6 +335,7 @@ sealed class LocalBridge {
             }
 
             var pathChanged = track.Path != path || track.Epoch != epoch;
+            var previousAvailable = track.Active;
             if (pathChanged || now - track.LastFileCheck >= 1_000_000_000) {
                 track.Active = supported && File.Exists(path);
                 track.LastFileCheck = now;
@@ -342,8 +343,8 @@ sealed class LocalBridge {
 
             available = track.Active;
             playing = available && (flags & 1) != 0 && (flags & 2) != 0;
-            shouldBroadcast = track.Path != path || track.Name != name || track.Epoch != epoch ||
-                track.Playing != playing || track.Active != available ||
+            shouldBroadcast = pathChanged || track.Name != name ||
+                previousAvailable != available || track.Playing != playing ||
                 track.Looping != looping || Math.Abs(track.Gain - gain) > 0.01f ||
                 Math.Abs(track.Volume - volume) > 0.01f ||
                 now - track.LastBroadcast >= 150_000_000;
