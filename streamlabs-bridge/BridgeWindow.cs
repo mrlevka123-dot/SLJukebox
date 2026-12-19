@@ -222,7 +222,8 @@ public sealed class BridgeWindow : Form
         var row = new TableLayoutPanel
         {
             Dock = DockStyle.Fill, BackColor = Surface, ColumnCount = 2, RowCount = 2,
-            Margin = new Padding(0), Padding = new Padding(0, 4, 0, 4)
+            Margin = new Padding(0), Padding = new Padding(0, 4, 0, 4),
+            Cursor = Cursors.Hand
         };
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 68));
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 32));
@@ -250,6 +251,27 @@ public sealed class BridgeWindow : Form
         row.Controls.Add(detail, 0, 1);
         row.Controls.Add(value, 1, 0);
         row.SetRowSpan(value, 2);
+
+        // Clicking any part of a status row copies its current status for easy sharing.
+        void CopyStatus()
+        {
+            try
+            {
+                Clipboard.SetText($"{title}: {value.Text} — {detail.Text}");
+                ToolTip tip = new() { ShowAlways = true };
+                tip.SetToolTip(row, "Status copied");
+                tip.Show("Status copied", row, row.Width / 2, row.Height / 2, 1200);
+            }
+            catch
+            {
+                // Clipboard access can be unavailable in remote desktop or restricted sessions.
+            }
+        }
+        row.Click += (_, _) => CopyStatus();
+        name.Click += (_, _) => CopyStatus();
+        detail.Click += (_, _) => CopyStatus();
+        value.Click += (_, _) => CopyStatus();
+        name.Cursor = detail.Cursor = value.Cursor = Cursors.Hand;
         parent.Controls.Add(row);
     }
 
@@ -270,6 +292,10 @@ public sealed class BridgeWindow : Form
         };
         button.FlatAppearance.BorderColor = primary ? Color.FromArgb(91, 137, 108) : Line;
         button.FlatAppearance.BorderSize = 1;
+        button.FlatAppearance.MouseOverBackColor = primary
+            ? Color.FromArgb(88, 132, 101) : Color.FromArgb(49, 53, 57);
+        button.FlatAppearance.MouseDownBackColor = primary
+            ? Color.FromArgb(61, 96, 73) : Color.FromArgb(31, 34, 37);
         button.Click += (_, _) => action();
         return button;
     }
