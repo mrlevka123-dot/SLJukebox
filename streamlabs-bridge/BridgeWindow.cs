@@ -88,7 +88,7 @@ public sealed class BridgeWindow : Form
             Dock = DockStyle.Fill,
             ColumnCount = 2,
             RowCount = 1,
-            BackColor = Canvas,
+            BackColor = Color.Transparent,
             Margin = new Padding(0),
             Padding = new Padding(16, 3, 18, 18)
         };
@@ -106,7 +106,7 @@ public sealed class BridgeWindow : Form
             Dock = DockStyle.Fill,
             ColumnCount = 2,
             RowCount = 1,
-            BackColor = Canvas,
+            BackColor = Color.Transparent,
             Padding = new Padding(24, 10, 28, 8),
             Margin = new Padding(0)
         };
@@ -315,7 +315,7 @@ public sealed class BridgeWindow : Form
             Dock = DockStyle.Fill,
             ColumnCount = 1,
             RowCount = 6,
-            BackColor = Canvas,
+            BackColor = Color.Transparent,
             Padding = new Padding(10, 3, 2, 0),
             Margin = new Padding(0),
             AutoScroll = true
