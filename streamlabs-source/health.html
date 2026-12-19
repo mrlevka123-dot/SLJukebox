@@ -163,6 +163,15 @@
       .bottom { align-items:flex-start; flex-direction:column; }
       footer { text-align:left; }
     }
+  
+    a:focus-visible, input:focus-visible {
+      outline:2px solid var(--cyan);
+      outline-offset:3px;
+    }
+    button, a, input { -webkit-tap-highlight-color:transparent; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior:auto !important; transition:none !important; }
+    }
   </style>
 </head>
 <body>
@@ -235,81 +244,142 @@
   <script>
     const byId = id => document.getElementById(id);
     const safeToggle = byId("safe-mode");
-    const safeSaved = localStorage.getItem("jukebox-streamer-safe-mode");
+    const safeStorageKey = "jukebox-streamer-safe-mode";
+    let safeSaved = null;
+    try { safeSaved = localStorage.getItem(safeStorageKey); } catch { }
     safeToggle.checked = safeSaved === null ? true : safeSaved === "on";
+
     const applySafeMode = () => {
       document.body.dataset.safe = safeToggle.checked ? "on" : "off";
-      localStorage.setItem("jukebox-streamer-safe-mode", safeToggle.checked ? "on" : "off");
+      try {
+        localStorage.setItem(safeStorageKey, safeToggle.checked ? "on" : "off");
+      } catch { }
     };
     safeToggle.addEventListener("change", applySafeMode);
     applySafeMode();
-    const setValue = (id, value, tone = "neutral") => {
-      const node = byId(id); node.textContent = value; node.dataset.tone = tone;
+
+    const setText = (id, value) => {
+      const node = byId(id);
+      if (node.textContent !== value) node.textContent = value;
     };
-    const age = value => value == null ? "No data" : value < 1000 ? value + " ms" : (value / 1000).toFixed(1) + " s";
+    const setValue = (id, value, tone = "neutral") => {
+      const node = byId(id);
+      if (node.textContent !== value) node.textContent = value;
+      if (node.dataset.tone !== tone) node.dataset.tone = tone;
+    };
+    const age = value => value == null
+      ? "No data"
+      : value < 1000 ? value + " ms" : (value / 1000).toFixed(1) + " s";
+
     const makeTrack = track => {
-      const item = document.createElement("div"); item.className = "track";
+      const item = document.createElement("div");
+      item.className = "track";
+
       const left = document.createElement("div");
-      const name = document.createElement("div"); name.className = "track-name";
+      const name = document.createElement("div");
+      name.className = "track-name";
       name.textContent = track.name || ("Channel " + track.channel);
-      const meta = document.createElement("div"); meta.className = "track-meta";
+
+      const meta = document.createElement("div");
+      meta.className = "track-meta";
       meta.textContent = "Channel " + track.channel + " · " + (track.file || "No audio file path");
       left.append(name, meta);
-      const state = document.createElement("div"); state.className = "track-state";
+
+      const state = document.createElement("div");
+      state.className = "track-state";
       const found = !!track.fileExists;
       state.dataset.tone = found && track.playing ? "ok" : "warn";
-      state.textContent = !found ? "File not found" : track.playing ? "Playing" : track.active ? "Loaded, paused" : "Not active";
-      item.append(left, state); return item;
+      state.textContent = !found ? "File not found"
+        : track.playing ? "Playing"
+        : track.active ? "Loaded, paused" : "Not active";
+      item.append(left, state);
+      return item;
     };
 
+    let lastTrackSignature = "";
+    let refreshing = false;
+
     async function refresh() {
+      if (refreshing) return;
+      refreshing = true;
       try {
-        const response = await fetch("/health.json?t=" + Date.now(), { cache: "no-store" });
-        if (!response.ok) throw new Error("HTTP " + response.status);
+        const response = await fetch("/health.json", { cache: "no-store" });
+        if (!response.ok) throw new Error("Status request failed");
         const data = await response.json();
-        const connected = !!data.connected, audio = !!data.audioSeen, capture = !!data.captureEnabled, key = !!data.linkKeyPresent;
+
+        const connected = !!data.connected;
+        const audio = !!data.audioSeen;
+        const capture = !!data.captureEnabled;
+        const key = !!data.linkKeyPresent;
         const tracks = Array.isArray(data.songTracks) ? data.songTracks : [];
         const healthy = connected && key && (audio || !capture);
 
-        byId("overall").dataset.state = healthy ? "ok" : connected || key ? "loading" : "bad";
-        byId("overall-text").textContent = healthy ? "All connected" : connected ? "Partly connected" : "Waiting for Geometry Dash";
+        const overall = byId("overall");
+        const state = healthy ? "ok" : connected || key ? "loading" : "bad";
+        if (overall.dataset.state !== state) overall.dataset.state = state;
+        setText("overall-text", healthy ? "Connected" : connected ? "Partly connected" : "Waiting for Geometry Dash");
 
         setValue("connection-value", connected ? "Connected" : "Not connected", connected ? "ok" : "warn");
-        byId("connection-detail").textContent = key ? "Geode link is available." : "Waiting for Geode.";
-        setValue("audio-value", !capture ? "Turned off" : audio ? "Audio detected" : "No audio yet", !capture ? "warn" : audio ? "ok" : "warn");
-        byId("audio-detail").textContent = !capture ? "Enable capture in mod settings." : audio ? "Audio is reaching the bridge." : "Resume gameplay to test audio.";
+        setText("connection-detail", key ? "Geode link available." : "Waiting for Geode.");
+
+        setValue("audio-value", !capture ? "Off" : audio ? "Audio detected" : "No audio yet",
+          !capture ? "warn" : audio ? "ok" : "warn");
+        setText("audio-detail", !capture ? "Enable capture in mod settings."
+          : audio ? "Audio received." : "Resume gameplay to test audio.");
+
         setValue("key-value", key ? "Mod connected" : "Waiting", key ? "ok" : "warn");
-        byId("key-detail").textContent = key ? "Mod link ready." : "Start Geometry Dash with Geode.";
+        setText("key-detail", key ? "Mod link ready." : "Start Geometry Dash with Geode.");
 
-        byId("track-count").textContent = tracks.length ? tracks.length + (tracks.length === 1 ? " track" : " tracks") : "No tracks";
-        const trackList = byId("tracks"); trackList.replaceChildren();
-        if (tracks.length) tracks.forEach(track => trackList.appendChild(makeTrack(track)));
-        else {
-          const empty = document.createElement("div"); empty.className = "empty";
-          empty.textContent = "No replacement tracks received.";
-          trackList.appendChild(empty);
+        // Rebuild track elements only when track state actually changes.
+        // This avoids replacing the full card list on every 2.5-second refresh.
+        const trackSignature = JSON.stringify(tracks.map(track => [
+          track.channel, track.name, track.file, !!track.fileExists, !!track.playing, !!track.active
+        ]));
+        if (trackSignature !== lastTrackSignature) {
+          lastTrackSignature = trackSignature;
+          const trackList = byId("tracks");
+          const fragment = document.createDocumentFragment();
+
+          if (tracks.length) {
+            tracks.forEach(track => fragment.appendChild(makeTrack(track)));
+          } else {
+            const empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "No replacement tracks received.";
+            fragment.appendChild(empty);
+          }
+          trackList.replaceChildren(fragment);
         }
+        setText("track-count", tracks.length
+          ? tracks.length + (tracks.length === 1 ? " track" : " tracks")
+          : "No tracks");
 
-        byId("packets").textContent = Number(data.voicePacketsReceived || 0).toLocaleString();
-        byId("voice-age").textContent = age(data.lastVoicePacketAgeMs);
-        byId("global-age").textContent = age(data.lastGlobalPacketAgeMs);
-        byId("updated").textContent = "Last checked " + new Date().toLocaleTimeString();
-        byId("refresh-state").textContent = "Auto-refresh: 2.5 s";
-      } catch (error) {
-        byId("overall").dataset.state = "bad";
-        byId("overall-text").textContent = "Bridge not found";
+        setText("packets", Number(data.voicePacketsReceived || 0).toLocaleString());
+        setText("voice-age", age(data.lastVoicePacketAgeMs));
+        setText("global-age", age(data.lastGlobalPacketAgeMs));
+        setText("updated", "Checked " + new Date().toLocaleTimeString());
+        setText("refresh-state", "Auto-refresh: 2.5 s");
+      } catch {
+        const overall = byId("overall");
+        if (overall.dataset.state !== "bad") overall.dataset.state = "bad";
+        setText("overall-text", "Bridge not found");
         setValue("connection-value", "Unavailable", "bad");
-        byId("connection-detail").textContent = "Local bridge not responding.";
+        setText("connection-detail", "Local bridge not responding.");
         setValue("audio-value", "Unavailable", "bad");
-        byId("audio-detail").textContent = "Bridge unavailable.";
+        setText("audio-detail", "Bridge unavailable.");
         setValue("key-value", "Unknown", "warn");
-        byId("key-detail").textContent = "Bridge unavailable.";
-        byId("updated").textContent = "No connection";
-        byId("refresh-state").textContent = "Retrying automatically";
+        setText("key-detail", "Bridge unavailable.");
+        setText("updated", "No connection");
+        setText("refresh-state", "Retrying automatically");
+      } finally {
+        refreshing = false;
       }
     }
+
     refresh();
     setInterval(refresh, 2500);
   </script>
+</body>
+</html>
 </body>
 </html>
