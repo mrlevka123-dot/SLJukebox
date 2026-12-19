@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Streamlabs Jukebox · Bridge Dashboard</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --canvas:#090e0e;
+      --surface:#121a19;
+      --surface-raised:#182220;
+      --line:#2b3a36;
+      --line-strong:#43574c;
+      --text:#edf3ed;
+      --muted:#a1afa5;
+      --quiet:#738279;
+      --accent:#c2ee68;
+      --accent-soft:#28391d;
+      --good:#91d995;
+      --warn:#efc16b;
+      --bad:#ee8078;
+      font:13px/1.45 "Segoe UI",system-ui,sans-serif;
+    }
+    * { box-sizing:border-box; }
+    html { min-height:100%; background:var(--canvas); }
+    body {
+      margin:0; min-height:100vh; color:var(--text);
+      background:
+        radial-gradient(ellipse at 10% 0%,rgba(121,166,63,.10),transparent 36%),
+        linear-gradient(145deg,#0b1110 0%,#080d0c 58%,#0b100f 100%);
+    }
+    a { color:var(--accent); text-decoration:none; }
+    a:hover { color:#d8ff91; text-decoration:underline; }
+    a:focus-visible,input:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+
+    .wrap { width:min(1040px,calc(100% - 40px)); margin:0 auto; padding:24px 0; }
+    header {
+      display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px 20px;
+      padding:14px 16px; border:1px solid var(--line); border-left:3px solid var(--accent);
+      background:var(--surface);
+    }
+    .brand { display:flex; gap:12px; align-items:center; min-width:0; }
+    .mark {
+      width:36px; height:36px; flex:0 0 36px; display:grid; place-items:center;
+      background:var(--accent); color:#172016; font-size:11px; font-weight:800;
+    }
+    .mark::after { content:"SJ"; }
+    .eyebrow { color:var(--accent); font-size:9px; font-weight:750; letter-spacing:.13em; }
+    h1 { margin:2px 0 0; font-size:20px; line-height:1.2; font-weight:650; letter-spacing:-.02em; }
+    .subtitle { margin:2px 0 0; color:var(--muted); font-size:11px; }
+    .overall {
+      display:flex; align-items:center; gap:8px; max-width:100%;
+      padding:7px 10px; border:1px solid var(--line); background:#0d1412;
+      color:var(--muted); font-size:11px;
+    }
+    .overall span:last-child { overflow-wrap:anywhere; }
+    .dot { width:7px; height:7px; flex:0 0 7px; background:var(--warn); }
+    .overall[data-state="ok"] .dot { background:var(--good); }
+    .overall[data-state="bad"] .dot { background:var(--bad); }
+
+    .section { margin-top:20px; min-width:0; }
+    .section-head {
+      display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap;
+      gap:6px 12px; margin-bottom:9px;
+    }
+    h2 { margin:0; font-size:13px; font-weight:700; letter-spacing:.01em; }
+    .section-note { color:var(--quiet); font-size:10px; overflow-wrap:anywhere; }
+
+    .status-list {
+      display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px;
+      border:0; min-width:0; align-items:stretch;
+    }
+    .status-list > *, .status-row > * { min-width:0; }
+    .status-row, .track, .stat, header, .bottom { overflow:hidden; }
+    .status-row {
+      display:grid; grid-template-columns:24px minmax(0,1fr); grid-template-rows:auto auto;
+      align-items:start; gap:4px 9px; min-height:108px; min-width:0; padding:13px;
+      border:1px solid var(--line); border-top:2px solid var(--accent);
+      background:var(--surface); overflow-wrap:anywhere;
+    }
+    .number {
+      grid-column:1; grid-row:1 / span 2; display:grid; place-items:center;
+      width:23px; height:23px; color:var(--accent); background:var(--accent-soft);
+      border:1px solid #40532e; font-size:9px; font-variant-numeric:tabular-nums;
+    }
+    .status-row > div:nth-child(2) { grid-column:2; min-width:0; }
+    .status-name { font-size:12px; font-weight:650; overflow-wrap:anywhere; }
+    .status-detail { margin-top:3px; color:var(--muted); font-size:10px; overflow-wrap:anywhere; }
+    .status-value {
+      grid-column:2; color:var(--muted); font-size:11px; font-weight:700;
+      text-align:left; white-space:normal; overflow-wrap:anywhere;
+    }
+    [data-tone="ok"] { color:var(--good) !important; }
+    [data-tone="warn"] { color:var(--warn) !important; }
+    [data-tone="bad"] { color:var(--bad) !important; }
+
+    .tracks {
+      display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));
+      gap:9px; border:0; min-width:0;
+    }
+    .track {
+      display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:center;
+      min-width:0; padding:11px 12px; border:1px solid var(--line);
+      border-left:2px solid var(--line-strong); background:var(--surface);
+    }
+    .track > div:first-child { min-width:0; }
+    .track-name { font-size:12px; font-weight:650; overflow-wrap:anywhere; }
+    .track-meta { margin-top:2px; color:var(--quiet); font-size:10px; overflow-wrap:anywhere; word-break:break-word; }
+    .track-state { color:var(--muted); font-size:10px; text-align:right; white-space:normal; overflow-wrap:anywhere; }
+    .empty {
+      grid-column:1 / -1; color:var(--muted); font-size:11px; padding:13px;
+      border:1px dashed var(--line); background:#0d1412;
+    }
+
+    .diagnostics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; border:0; min-width:0; }
+    .stat {
+      min-width:0; padding:11px 12px; border:1px solid var(--line);
+      border-top:2px solid var(--line-strong); background:var(--surface);
+    }
+    .stat span { display:block; margin-bottom:3px; color:var(--quiet); font-size:9px; overflow-wrap:anywhere; }
+    .stat strong { font-size:15px; font-weight:650; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+
+    .safe-control {
+      display:flex; align-items:center; gap:7px; min-width:0; color:var(--muted);
+      font-size:10px; padding:7px 9px; border:1px solid var(--line); background:var(--surface);
+    }
+    .safe-control input { accent-color:var(--accent); }
+    body[data-safe="on"] .diagnostics { display:none; }
+    body[data-safe="on"] .track-meta { display:none; }
+    body[data-safe="on"] #key-detail { display:none; }
+    body[data-safe="on"] .links a[href="/health.json"] { display:none; }
+
+    .bottom {
+      display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center;
+      gap:10px 14px; margin-top:20px; padding:11px 12px;
+      border:1px solid var(--line); border-top:2px solid var(--accent); background:var(--surface);
+    }
+    .links { display:flex; flex-wrap:wrap; gap:8px 14px; font-size:10px; }
+    footer { color:var(--quiet); font-size:9px; text-align:right; overflow-wrap:anywhere; }
+
+    @media (max-width:860px) {
+      .wrap { width:calc(100% - 30px); padding-top:18px; }
+      .status-list { grid-template-columns:1fr; }
+      .status-row {
+        min-height:0; grid-template-columns:25px minmax(0,1fr) minmax(100px,30%);
+        grid-template-rows:auto; align-items:center;
+      }
+      .number { grid-row:1; }
+      .status-row > div:nth-child(2) { grid-column:2; }
+      .status-value { grid-column:3; grid-row:1; text-align:right; }
+      .diagnostics { grid-template-columns:1fr; }
+    }
+    @media (max-width:600px) {
+      .wrap { width:calc(100% - 22px); padding-top:10px; }
+      header { padding:11px; }
+      h1 { font-size:18px; }
+      .overall { white-space:normal; }
+      .section { margin-top:16px; }
+      .status-row { grid-template-columns:24px minmax(0,1fr); grid-template-rows:auto auto; }
+      .number { grid-row:1 / span 2; }
+      .status-row > div:nth-child(2) { grid-column:2; }
+      .status-value { grid-column:2; text-align:left; margin-top:-1px; }
+      .tracks { grid-template-columns:1fr; }
+      .track { grid-template-columns:minmax(0,1fr); gap:6px; }
+      .track-state { text-align:left; }
+      .bottom { align-items:flex-start; flex-direction:column; }
+      footer { text-align:left; }
+    }
+    @media (prefers-reduced-motion:reduce) {
+      *,*::before,*::after { scroll-behavior:auto !important; transition:none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div class="brand">
+        <div class="mark" aria-hidden="true"></div>
+        <div>
+          <div class="eyebrow">STREAMLABS JUKEBOX</div>
+          <h1>Bridge status</h1>
+          <p class="subtitle">Local audio bridge</p>
+        </div>
+      </div>
+      <div class="overall" id="overall" data-state="loading"><span class="dot"></span><span id="overall-text">Checking…</span></div>
+    </header>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>Status</h2>
+      </div>
+      <div class="status-list">
+        <div class="status-row">
+          <span class="number">01</span>
+          <div><div class="status-name">Geometry Dash</div><div class="status-detail" id="connection-detail">Waiting for the local bridge</div></div>
+          <div class="status-value" id="connection-value" data-tone="warn">Checking…</div>
+        </div>
+        <div class="status-row">
+          <span class="number">02</span>
+          <div><div class="status-name">Audio capture</div><div class="status-detail" id="audio-detail">Waiting for audio</div></div>
+          <div class="status-value" id="audio-value" data-tone="warn">Checking…</div>
+        </div>
+        <div class="status-row">
+          <span class="number">03</span>
+          <div><div class="status-name">Geode mod</div><div class="status-detail" id="key-detail">Checking mod connection</div></div>
+          <div class="status-value" id="key-value" data-tone="warn">Checking…</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>Replacement tracks</h2>
+        <span class="section-note" id="track-count">No track data</span>
+      </div>
+      <div class="tracks" id="tracks"><div class="empty">No replacement tracks received.</div></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>Diagnostics</h2>
+        <span class="section-note" id="updated">Not checked yet</span>
+      </div>
+      <div class="diagnostics">
+        <div class="stat"><span>Song packets</span><strong id="packets">—</strong></div>
+        <div class="stat"><span>Last song packet</span><strong id="voice-age">—</strong></div>
+        <div class="stat"><span>Last connection packet</span><strong id="global-age">—</strong></div>
+      </div>
+    </section>
+
+    <div class="bottom">
+      <label class="safe-control"><input id="safe-mode" type="checkbox" checked> Safe Mode</label>
+      <nav class="links">
+        <a href="/health.json" target="_blank" rel="noreferrer">Raw diagnostics</a>
+        <a href="/" target="_blank" rel="noreferrer">Browser Source</a>
+      </nav>
+      <footer><span id="refresh-state">Auto-refresh: 2.5 s</span><br>Local only</footer>
+    </div>
+  </main>
+
+  <script>
+    const byId = id => document.getElementById(id);
+    const safeToggle = byId("safe-mode");
+    const safeStorageKey = "jukebox-streamer-safe-mode";
+    let safeSaved = null;
+    try { safeSaved = localStorage.getItem(safeStorageKey); } catch { }
+    safeToggle.checked = safeSaved === null ? true : safeSaved === "on";
+
+    const applySafeMode = () => {
+      document.body.dataset.safe = safeToggle.checked ? "on" : "off";
+      try {
+        localStorage.setItem(safeStorageKey, safeToggle.checked ? "on" : "off");
+      } catch { }
+    };
+    safeToggle.addEventListener("change", () => {
+      applySafeMode();
+      refresh();
+    });
+    applySafeMode();
+
+    const setText = (id, value) => {
+      const node = byId(id);
+      if (node.textContent !== value) node.textContent = value;
+    };
+    const setValue = (id, value, tone = "neutral") => {
+      const node = byId(id);
+      if (node.textContent !== value) node.textContent = value;
+      if (node.dataset.tone !== tone) node.dataset.tone = tone;
+    };
+    const age = value => value == null
+      ? "No data"
+      : value < 1000 ? value + " ms" : (value / 1000).toFixed(1) + " s";
+
+    const makeTrack = track => {
+      const item = document.createElement("div");
+      item.className = "track";
+
+      const left = document.createElement("div");
+      const name = document.createElement("div");
+      name.className = "track-name";
+      name.textContent = track.name || ("Channel " + track.channel);
+
+      const meta = document.createElement("div");
+      meta.className = "track-meta";
+      meta.textContent = track.filePath || ("Channel " + track.channel + " · " + (track.file || "No file path"));
+      left.append(name, meta);
+
+      const state = document.createElement("div");
+      state.className = "track-state";
+      const found = !!track.fileExists;
+      const supported = track.fileSupported !== false;
+      state.dataset.tone = found && supported && track.playing ? "ok" : "warn";
+      state.textContent = !supported ? "Unsupported format"
+        : !found ? "File not found"
+        : track.playing ? "Playing"
+        : track.active ? "Loaded, paused" : "Not active";
+      item.append(left, state);
+      return item;
+    };
+
+    let lastTrackSignature = "";
+    let refreshing = false;
+
+    async function refresh() {
+      if (refreshing) return;
+      refreshing = true;
+      try {
+        const statusUrl = safeToggle.checked ? "/health.json" : "/health.json?details=1";
+        const response = await fetch(statusUrl, { cache: "no-store" });
+        if (!response.ok) throw new Error("Status request failed");
+        const data = await response.json();
+
+        const connected = !!data.connected;
+        const audio = !!data.audioSeen;
+        const capture = !!data.captureEnabled;
+        const key = !!data.linkKeyPresent;
+        const tracks = Array.isArray(data.songTracks) ? data.songTracks : [];
+        const healthy = connected && key && (audio || !capture);
+
+        const overall = byId("overall");
+        const state = healthy ? "ok" : connected || key ? "loading" : "bad";
+        if (overall.dataset.state !== state) overall.dataset.state = state;
+        setText("overall-text", healthy ? "Connected" : connected ? "Partly connected" : "Waiting for Geometry Dash");
+
+        setValue("connection-value", connected ? "Connected" : "Not connected", connected ? "ok" : "warn");
+        setText("connection-detail", key ? "Geode link available." : "Waiting for Geode.");
+
+        setValue("audio-value", !capture ? "Off" : audio ? "Audio detected" : "No audio yet",
+          !capture ? "warn" : audio ? "ok" : "warn");
+        setText("audio-detail", !capture ? "Enable capture in mod settings."
+          : audio ? "Audio received." : "Resume gameplay to test audio.");
+
+        setValue("key-value", key ? "Mod connected" : "Waiting", key ? "ok" : "warn");
+        setText("key-detail", key ? "Mod link ready." : "Start Geometry Dash with Geode.");
+
+        // Rebuild track elements only when track state actually changes.
+        // This avoids replacing the full card list on every 2.5-second refresh.
+        const trackSignature = JSON.stringify(tracks.map(track => [
+          track.channel, track.name, track.file, !!track.fileExists, !!track.playing, !!track.active
+        ]));
+        if (trackSignature !== lastTrackSignature) {
+          lastTrackSignature = trackSignature;
+          const trackList = byId("tracks");
+          const fragment = document.createDocumentFragment();
+
+          if (tracks.length) {
+            tracks.forEach(track => fragment.appendChild(makeTrack(track)));
+          } else {
+            const empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "No replacement tracks received.";
+            fragment.appendChild(empty);
+          }
+          trackList.replaceChildren(fragment);
+        }
+        setText("track-count", tracks.length
+          ? tracks.length + (tracks.length === 1 ? " track" : " tracks")
+          : "No tracks");
+
+        setText("packets", Number(data.voicePacketsReceived || 0).toLocaleString());
+        setText("voice-age", age(data.lastVoicePacketAgeMs));
+        setText("global-age", age(data.lastGlobalPacketAgeMs));
+        setText("updated", "Checked " + new Date().toLocaleTimeString());
+        setText("refresh-state", "Auto-refresh: 2.5 s");
+      } catch {
+        const overall = byId("overall");
+        if (overall.dataset.state !== "bad") overall.dataset.state = "bad";
+        setText("overall-text", "Bridge not found");
+        setValue("connection-value", "Unavailable", "bad");
+        setText("connection-detail", "Local bridge not responding.");
+        setValue("audio-value", "Unavailable", "bad");
+        setText("audio-detail", "Bridge unavailable.");
+        setValue("key-value", "Unknown", "warn");
+        setText("key-detail", "Bridge unavailable.");
+        setText("updated", "No connection");
+        setText("refresh-state", "Retrying automatically");
+      } finally {
+        refreshing = false;
+      }
+    }
+
+    refresh();
+    setInterval(refresh, 2500);
+  </script>
+</body>
+</html>

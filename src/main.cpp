@@ -672,14 +672,15 @@ static void sampleMusicOutsideLevels() {
 $on_mod(Loaded) {
     offset_setting::initialize();
     enabled = Mod::get()->getSettingValue<bool>("enabled");
-    pitchJustObs = Mod::get()->getSettingValue<std::string>("pitch-shift") == "Just OBS";
+    auto pitchTarget = Mod::get()->getSettingValue<std::string>("pitch-shift");
+    pitchJustObs = pitchTarget == "Just Streamlabs" || pitchTarget == "Just OBS";
     audio_tap::enable(enabled);
     listenForSettingChanges<bool>("enabled", [](bool value) {
         enabled = value;
         audio_tap::enable(value);
     });
     listenForSettingChanges<std::string>("pitch-shift", [](std::string value) {
-        pitchJustObs = value == "Just OBS";
+        pitchJustObs = value == "Just Streamlabs" || value == "Just OBS";
     });
     SettingChangedEventV3(Mod::get(), "offset")
         .listen([](std::shared_ptr<SettingV3> setting) {
@@ -894,7 +895,7 @@ class $modify(SeparateSongPlay, PlayLayer) {
 static void prepareOBS(GJGameLevel* level) {
     auto result = jukebox_link::prepare(level, true);
     if (!result.ready && !result.error.empty())
-        Notification::create(result.error + "\nOBS plays the game's song.", NotificationIcon::Info)
+        Notification::create(result.error + "\nStreamlabs plays the game's song.", NotificationIcon::Info)
             ->show();
 }
 
