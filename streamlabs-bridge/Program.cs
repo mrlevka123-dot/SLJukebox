@@ -500,7 +500,8 @@ sealed class LocalBridge {
                 ArrayPool<float>.Shared.Return(packet.Samples, clearArray: false);
                 return;
             }
-            QueuePacket(packet.WithTimestamp(translated));
+            packet.Timestamp = translated;
+            QueuePacket(packet);
         }
 
         Interlocked.Exchange(ref lastAudioReceived, now);
