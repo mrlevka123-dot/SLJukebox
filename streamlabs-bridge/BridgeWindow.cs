@@ -47,8 +47,8 @@ public sealed class BridgeWindow : Form
     {
         Text = "Streamlabs Jukebox Bridge";
         StartPosition = FormStartPosition.CenterScreen;
-        MinimumSize = new Size(920, 740);
-        Size = new Size(1120, 830);
+        MinimumSize = new Size(860, 600);
+        Size = new Size(980, 680);
         BackColor = Canvas;
         ForeColor = MainText;
         Font = new Font("Segoe UI", 9F);
@@ -77,7 +77,7 @@ public sealed class BridgeWindow : Form
             Margin = new Padding(0),
             Padding = new Padding(0)
         };
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 76));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 66));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         canvas.Controls.Add(root);
 
@@ -90,7 +90,7 @@ public sealed class BridgeWindow : Form
             RowCount = 1,
             BackColor = Color.Transparent,
             Margin = new Padding(0),
-            Padding = new Padding(16, 3, 18, 18)
+            Padding = new Padding(12, 2, 14, 12)
         };
         body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 198));
         body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -151,7 +151,7 @@ public sealed class BridgeWindow : Form
         titles.RowStyles.Add(new RowStyle(SizeType.Percent, 44));
         titles.Controls.Add(new Label
         {
-            Text = "STREAMLABS JUKEBOX",
+            Text = "JUKEBOX BRIDGE",
             Dock = DockStyle.Fill,
             ForeColor = MainText,
             Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold),
@@ -159,7 +159,7 @@ public sealed class BridgeWindow : Form
         }, 0, 0);
         titles.Controls.Add(new Label
         {
-            Text = "DESKTOP AUDIO BRIDGE",
+            Text = "LOCAL AUDIO ROUTING",
             Dock = DockStyle.Fill,
             ForeColor = MutedText,
             Font = new Font("Segoe UI", 7.5F, FontStyle.Bold),
@@ -179,9 +179,7 @@ public sealed class BridgeWindow : Form
         {
             _streamerSafeMode = _safeMode.Checked;
             _safeMode.ForeColor = _streamerSafeMode ? Cyan : MutedText;
-            _footer.Text = _streamerSafeMode
-                ? "Safe Mode is on · private diagnostics hidden"
-                : "Detailed diagnostics are visible";
+            _footer.Text = _streamerSafeMode ? "Safe Mode enabled" : "Diagnostics visible";
         };
 
         bar.Controls.Add(identity, 0, 0);
@@ -207,11 +205,11 @@ public sealed class BridgeWindow : Form
         };
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 27));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 108));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 82));
 
         layout.Controls.Add(new Label
         {
-            Text = "WORKSPACE",
+            Text = "BRIDGE",
             Dock = DockStyle.Fill,
             ForeColor = MutedText,
             Font = new Font("Segoe UI", 7.5F, FontStyle.Bold),
@@ -227,9 +225,7 @@ public sealed class BridgeWindow : Form
             Padding = new Padding(0, 10, 0, 0),
             Margin = new Padding(0)
         };
-        nav.Controls.Add(CreateNavButton("Overview", true, async () => await RefreshStatusAsync()));
-        nav.Controls.Add(CreateNavButton("Browser source", false, () => OpenUrl(SourceUrl)));
-        nav.Controls.Add(CreateNavButton("Health dashboard", false, () => OpenUrl(DashboardUrl)));
+        nav.Controls.Add(CreateNavButton("Refresh status", true, async () => await RefreshStatusAsync()));
         layout.Controls.Add(nav, 0, 1);
 
         var local = new GlassPanel(Good)
@@ -263,7 +259,7 @@ public sealed class BridgeWindow : Form
         });
         localTitle.Controls.Add(new Label
         {
-            Text = "RUNNING LOCALLY",
+            Text = "LOCAL ONLY",
             AutoSize = true,
             ForeColor = Good,
             Font = new Font("Segoe UI", 7.2F, FontStyle.Bold),
@@ -272,7 +268,7 @@ public sealed class BridgeWindow : Form
         localLayout.Controls.Add(localTitle, 0, 0);
         localLayout.Controls.Add(new Label
         {
-            Text = "Audio stays on this PC.\nNo account login required.",
+            Text = "Runs on this PC.\nNo account login.",
             Dock = DockStyle.Fill,
             ForeColor = MutedText,
             Font = new Font("Segoe UI", 7.8F),
@@ -314,32 +310,23 @@ public sealed class BridgeWindow : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 6,
+            RowCount = 5,
             BackColor = Color.Transparent,
-            Padding = new Padding(10, 3, 2, 0),
+            Padding = new Padding(8, 2, 2, 0),
             Margin = new Padding(0),
             AutoScroll = true
         };
-        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 70));
-        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 132));
-        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
-        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 180));
+        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 54));
+        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 166));
+        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 100));
         workspace.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 88));
+        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 72));
 
         workspace.Controls.Add(BuildPageHeading(), 0, 0);
-        workspace.Controls.Add(BuildHero(), 0, 1);
-        workspace.Controls.Add(new Label
-        {
-            Text = "LIVE STATUS",
-            Dock = DockStyle.Fill,
-            ForeColor = MutedText,
-            Font = new Font("Segoe UI", 8F, FontStyle.Bold),
-            TextAlign = ContentAlignment.MiddleLeft
-        }, 0, 2);
-        workspace.Controls.Add(BuildStatusCards(), 0, 3);
-        workspace.Controls.Add(BuildSetupPanel(), 0, 4);
-        workspace.Controls.Add(BuildActionBar(), 0, 5);
+        workspace.Controls.Add(BuildStatusCards(), 0, 1);
+        workspace.Controls.Add(BuildSetupPanel(), 0, 2);
+        workspace.Controls.Add(new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent }, 0, 3);
+        workspace.Controls.Add(BuildActionBar(), 0, 4);
         return workspace;
     }
 
@@ -352,102 +339,30 @@ public sealed class BridgeWindow : Form
             RowCount = 2,
             BackColor = Color.Transparent,
             Margin = new Padding(0),
-            Padding = new Padding(1, 0, 0, 4)
+            Padding = new Padding(1, 0, 0, 3)
         };
-        heading.RowStyles.Add(new RowStyle(SizeType.Percent, 58));
-        heading.RowStyles.Add(new RowStyle(SizeType.Percent, 42));
+        heading.RowStyles.Add(new RowStyle(SizeType.Percent, 60));
+        heading.RowStyles.Add(new RowStyle(SizeType.Percent, 40));
         heading.Controls.Add(new Label
         {
-            Text = "Your audio workspace",
+            Text = "Bridge status",
             Dock = DockStyle.Fill,
             ForeColor = MainText,
-            Font = new Font("Segoe UI Semibold", 19F, FontStyle.Bold),
+            Font = new Font("Segoe UI Semibold", 17F, FontStyle.Bold),
             TextAlign = ContentAlignment.BottomLeft
         }, 0, 0);
         heading.Controls.Add(new Label
         {
-            Text = "Manage your Geometry Dash music routing for Streamlabs.",
+            Text = "Live connection and audio routing.",
             Dock = DockStyle.Fill,
             ForeColor = MutedText,
-            Font = new Font("Segoe UI", 8.5F),
+            Font = new Font("Segoe UI", 8F),
             TextAlign = ContentAlignment.TopLeft
         }, 0, 1);
         return heading;
     }
 
-    private Control BuildHero()
-    {
-        var hero = new GlassPanel(Violet)
-        {
-            Dock = DockStyle.Fill,
-            Padding = new Padding(17, 12, 17, 11),
-            Margin = new Padding(0, 1, 0, 8)
-        };
-        var content = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 1,
-            RowCount = 3,
-            BackColor = Color.Transparent,
-            Margin = new Padding(0)
-        };
-        content.RowStyles.Add(new RowStyle(SizeType.Absolute, 21));
-        content.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
-        content.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-
-        content.Controls.Add(new Label
-        {
-            Text = "✦   LOCAL AUDIO BRIDGE",
-            Dock = DockStyle.Fill,
-            ForeColor = Cyan,
-            Font = new Font("Segoe UI", 7.5F, FontStyle.Bold),
-            TextAlign = ContentAlignment.MiddleLeft
-        }, 0, 0);
-
-        var heroTitle = new Label
-        {
-            Text = "Separate your game and stream audio.",
-            Dock = DockStyle.Fill,
-            ForeColor = MainText,
-            Font = new Font("Segoe UI Semibold", 14F, FontStyle.Bold),
-            TextAlign = ContentAlignment.MiddleLeft,
-            AutoEllipsis = true
-        };
-        content.Controls.Add(heroTitle, 0, 1);
-
-        var summary = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 2,
-            RowCount = 1,
-            BackColor = Color.Transparent,
-            Margin = new Padding(0)
-        };
-        summary.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 64));
-        summary.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 36));
-        summary.Controls.Add(new Label
-        {
-            Text = "Your selected Jukebox track is sent to a Streamlabs Browser Source.",
-            Dock = DockStyle.Fill,
-            ForeColor = MutedText,
-            Font = new Font("Segoe UI", 8F),
-            TextAlign = ContentAlignment.MiddleLeft,
-            AutoEllipsis = true
-        }, 0, 0);
-
-        _overall.Text = "Checking connection…";
-        _overall.ForeColor = Waiting;
-        _overall.Dock = DockStyle.Fill;
-        _overall.Font = new Font("Segoe UI Semibold", 8F, FontStyle.Bold);
-        _overall.TextAlign = ContentAlignment.MiddleRight;
-        _overall.AutoEllipsis = true;
-        summary.Controls.Add(_overall, 1, 0);
-        content.Controls.Add(summary, 0, 2);
-        hero.Controls.Add(content);
-        return hero;
-    }
-
-    private Control BuildStatusCards()
+hero removal    private Control BuildStatusCards()
     {
         var grid = new TableLayoutPanel
         {
@@ -549,8 +464,8 @@ public sealed class BridgeWindow : Form
         var panel = new GlassPanel(Violet)
         {
             Dock = DockStyle.Fill,
-            Padding = new Padding(14, 10, 14, 10),
-            Margin = new Padding(0, 8, 0, 3)
+            Padding = new Padding(12, 6, 12, 6),
+            Margin = new Padding(0, 3, 0, 2)
         };
         var layout = new TableLayoutPanel
         {
@@ -560,11 +475,11 @@ public sealed class BridgeWindow : Form
             BackColor = Color.Transparent,
             Margin = new Padding(0)
         };
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 25));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 20));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.Controls.Add(new Label
         {
-            Text = "QUICK SETUP",
+            Text = "SETUP",
             Dock = DockStyle.Fill,
             ForeColor = MutedText,
             Font = new Font("Segoe UI", 8F, FontStyle.Bold),
@@ -581,9 +496,9 @@ public sealed class BridgeWindow : Form
         };
         for (var i = 0; i < 3; i++)
             steps.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.333F));
-        steps.Controls.Add(CreateStep("1", "Launch Geometry Dash", "Open the game with the Geode mod enabled."), 0, 0);
-        steps.Controls.Add(CreateStep("2", "Choose a track", "Select a Streamlabs song in the Jukebox."), 1, 0);
-        steps.Controls.Add(CreateStep("3", "Add Browser Source", "Use the source URL in Streamlabs Desktop."), 2, 0);
+        steps.Controls.Add(CreateStep("1", "Start Geometry Dash", "Geode mod enabled."), 0, 0);
+        steps.Controls.Add(CreateStep("2", "Select a track", "Choose it in Jukebox."), 1, 0);
+        steps.Controls.Add(CreateStep("3", "Add Browser Source", "Use the local URL."), 2, 0);
         layout.Controls.Add(steps, 0, 1);
 
         _error.Text = "";
@@ -664,7 +579,7 @@ public sealed class BridgeWindow : Form
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 21));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        _footer.Text = "Safe Mode is on · private diagnostics hidden";
+        _footer.Text = "Safe Mode enabled";
         _footer.Dock = DockStyle.Fill;
         _footer.ForeColor = MutedText;
         _footer.Font = new Font("Segoe UI", 7.5F);
@@ -769,8 +684,8 @@ public sealed class BridgeWindow : Form
             _overall.Text = connected && keyPresent ? "Connection looks good" : "Waiting for Geometry Dash";
             _overall.ForeColor = connected && keyPresent ? Good : Waiting;
             _footer.Text = _streamerSafeMode
-                ? "Safe Mode is on · private diagnostics hidden"
-                : $"Packets received: {voicePackets:N0}";
+                ? "Safe Mode enabled"
+                : $"Packets: {voicePackets:N0}";
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
@@ -785,7 +700,7 @@ public sealed class BridgeWindow : Form
             _songValue.Text = "Not available";
             _songValue.ForeColor = MutedText;
             _songDetail.Text = "Song information will appear here.";
-            _footer.Text = "Waiting for StreamlabsBridge to finish starting…";
+            _footer.Text = "Waiting for bridge…";
         }
         finally
         {
@@ -893,26 +808,20 @@ internal sealed class GlowCanvas : Panel
     {
         var rect = ClientRectangle;
         if (rect.Width <= 0 || rect.Height <= 0) return;
-
         e.Graphics.SmoothingMode = SmoothingMode.HighQuality;
-        using (var baseGradient = new LinearGradientBrush(
+
+        using var baseGradient = new LinearGradientBrush(
             rect,
             Color.FromArgb(255, 7, 10, 23),
             Color.FromArgb(255, 3, 5, 13),
-            42f))
-        {
-            e.Graphics.FillRectangle(baseGradient, rect);
-        }
+            42f);
+        e.Graphics.FillRectangle(baseGradient, rect);
 
-        // All color lives on the canvas behind the cards, not inside the cards.
-        PaintGlow(e.Graphics, new Rectangle(-Width / 5, -Height / 3, Width * 3 / 5, Height * 4 / 5),
-            Color.FromArgb(76, 43, 62, 255));
-        PaintGlow(e.Graphics, new Rectangle(Width * 3 / 5, -Height / 4, Width * 3 / 5, Height * 4 / 5),
-            Color.FromArgb(66, 174, 48, 255));
-        PaintGlow(e.Graphics, new Rectangle(Width / 3, Height / 2, Width * 2 / 3, Height * 3 / 4),
-            Color.FromArgb(54, 0, 174, 205));
-        PaintGlow(e.Graphics, new Rectangle(Width / 10, Height / 3, Width / 2, Height * 3 / 4),
-            Color.FromArgb(35, 213, 37, 153));
+        // A restrained pair of soft background accents; panels remain flat.
+        PaintGlow(e.Graphics, new Rectangle(-Width / 6, -Height / 4, Width / 2, Height / 2),
+            Color.FromArgb(42, 48, 62, 210));
+        PaintGlow(e.Graphics, new Rectangle(Width * 2 / 3, Height / 4, Width / 2, Height / 2),
+            Color.FromArgb(30, 120, 35, 185));
     }
 
     private static void PaintGlow(Graphics graphics, Rectangle bounds, Color center)
@@ -990,7 +899,7 @@ internal sealed class GlassPanel : Panel
         if (rect.Width <= 0 || rect.Height <= 0) return;
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
         using var path = Rounded(rect, 13);
-        using var border = new Pen(Color.FromArgb(76, _glowColor), 1F);
+        using var border = new Pen(Color.FromArgb(52, _glowColor), 1F);
         e.Graphics.DrawPath(border, path);
     }
 
